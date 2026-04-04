@@ -1,0 +1,386 @@
+import
+  std/[math, random],
+  opengl, windy, chroma, vmath,
+  gltf/[common, models],
+  shared/[mesh_primitives, shaders],
+  ../src/jolty
+
+randomize()
+
+template shapeIsNil(s: Shape): bool = cast[pointer](s) == nil
+template bodyIsNil(b: BodyID): bool = cast[pointer](b) == nil
+
+proc rotateVec(q: Quat, v: Vec3): Vec3 =
+  let qv = vec3(q.x, q.y, q.z)
+  let t = 2.0f * qv.cross(v)
+  result = v + q.w * t + qv.cross(t)
+
+const
+  PlanetRadius = 1000.0f
+  RocketHalfHeight = 20.0f
+  RocketRadius = 5.0f
+  RocketMass = 200.0f
+  GravityPull = 200.0f
+  MainThrust = 2000.0f
+  SideThrust = 600.0f
+
+var window = newWindow(
+  "Jolt Cube Planet",
+  ivec2(1200, 900),
+  msaa=msaa8x
+)
+makeContextCurrent(window)
+loadExtensions()
+
+var
+  shader: GLuint
+  rootNode: Node
+  planetNode: Node
+  rocketNode: Node
+  standNode: Node
+  physics: PhysicsSystem
+  bi: BodyInterface
+  planetBody: BodyID
+  rocketBody: BodyID
+  standBody: BodyID
+  loaded = false
+  camRot = mat4()
+  camCenter = vec3(0, 0, 0)
+  camDistance = 250.0f
+  proj = perspective(45f, window.size.x.float32 / window.size.y.float32, 0.1f, 6000)
+
+proc createCubeSphereNode(radius: float32, segments: int = 48): Node =
+  ## Builds a cube-sphere (project cube faces to sphere) with given segments per face edge.
+  var node = newMeshNode("CubeSphere")
+  node.name = "CubeSphere"
+  let step = 1.0f / segments.float32
+  let noiseAmp = radius * 0.01f # about 1% of radius
+
+  proc noiseHash(p: Vec3): float32 =
+    let h = sin(p.x * 12.9898f + p.y * 78.233f + p.z * 37.719f) * 43758.5453f
+    let frac = h - floor(h)
+    frac * 2.0f - 1.0f
+
+  proc addFace(face: int) =
+    ## face: 0=+X,1=-X,2=+Y,3=-Y,4=+Z,5=-Z
+    let start = node.points.len.uint32
+    for j in 0 .. segments:
+      for i in 0 .. segments:
+        let u = (i.float32 * step) * 2.0f - 1.0f
+        let v = (j.float32 * step) * 2.0f - 1.0f
+        var p =
+          case face:
+          of 0: vec3(1, v, -u)
+          of 1: vec3(-1, v, u)
+          of 2: vec3(u, 1, -v)
+          of 3: vec3(u, -1, v)
+          of 4: vec3(u, v, 1)
+          else: vec3(-u, v, -1)
+        var n = p.normalize()
+        let nval = noiseHash(n) * noiseAmp
+        p = n * (radius + nval)
+        n = p.normalize()
+        node.points.add(p)
+        node.normals.add(n)
+        let shade = clamp(0.4f + n.y * 0.6f, 0.0f, 1.0f)
+        node.colors.add(rgbx(uint8(40 + 120 * shade), uint8(120 + 100 * shade), uint8(80 + 40 * shade), 255))
+
+    for j in 0 ..< segments:
+      for i in 0 ..< segments:
+        let idx = start + j.uint32 * (segments.uint32 + 1) + i.uint32
+        let a = idx
+        let b = idx + 1
+        let c = idx + segments.uint32 + 1
+        let d = c + 1
+        node.indices32.add([a, b, c])
+        node.indices32.add([b, d, c])
+
+  for face in 0 .. 5:
+    addFace(face)
+
+  node.visible = true
+  node.pos = vec3(0, 0, 0)
+  node.rot = quat(0, 0, 0, 1)
+  node.scale = vec3(1, 1, 1)
+  node
+
+proc createBoxNode(halfExtents: Vec3, tint: ColorRGBX): Node =
+  var node = newMeshNode("Box")
+  node.name = "Box"
+  let hx = halfExtents.x
+  let hy = halfExtents.y
+  let hz = halfExtents.z
+  node.points = @[
+    vec3(-hx, -hy,  hz), vec3( hx, -hy,  hz), vec3( hx,  hy,  hz), vec3(-hx,  hy,  hz),
+    vec3(-hx, -hy, -hz), vec3( hx, -hy, -hz), vec3( hx,  hy, -hz), vec3(-hx,  hy, -hz)
+  ]
+  node.normals = @[
+    vec3(0, 0, 1), vec3(0, 0, 1), vec3(0, 0, 1), vec3(0, 0, 1),
+    vec3(0, 0, -1), vec3(0, 0, -1), vec3(0, 0, -1), vec3(0, 0, -1)
+  ]
+  node.colors = newSeq[ColorRGBX](node.points.len)
+  for i in 0 ..< node.points.len: node.colors[i] = tint
+  node.indices16 = @[
+    0'u16, 1, 2, 0, 2, 3,
+    4, 6, 5, 4, 7, 6,
+    4, 5, 1, 4, 1, 0,
+    3, 2, 6, 3, 6, 7,
+    4, 0, 3, 4, 3, 7,
+    1, 5, 6, 1, 6, 2
+  ]
+  node.visible = true
+  node.pos = vec3(0, 0, 0)
+  node.rot = quat(0, 0, 0, 1)
+  node.scale = vec3(1, 1, 1)
+  node
+
+
+proc createTaperedCylinderNode(topRadius, bottomRadius, halfHeight: float32, segments: int = 24): Node =
+  let node = newMeshNode("TaperedCylinder")
+  node.name = "Cylinder"
+
+  # Generate side (bottom to top)
+  for i in 0 .. segments:
+    let t = i.float32 / segments.float32
+    let theta = 2.0f * PI * t
+    let ct = cos(theta)
+    let st = sin(theta)
+    let rb = bottomRadius
+    let rt = topRadius
+    let slope = (rt - rb) / (2 * halfHeight)
+    let nx = ct
+    let nz = st
+    let ny = slope
+    let nrm = vec3(nx, ny, nz).normalize()
+    node.points.add(vec3(rt * ct, -halfHeight, rt * st))
+    node.points.add(vec3(rb * ct,  halfHeight, rb * st))
+    node.normals.add(nrm)
+    node.normals.add(nrm)
+    node.uvs.add(vec2(t, 0))
+    node.uvs.add(vec2(t, 1))
+
+  # side indices
+  for i in 0 ..< segments:
+    let base = (i * 2).uint16
+    let next = ((i + 1) * 2).uint16
+    node.indices16.add([base, base + 1, next])
+    node.indices16.add([next, base + 1, next + 1])
+
+  # bottom cap
+  let topCenterIdx = node.points.len.uint16
+  node.points.add(vec3(0, halfHeight, 0))
+  node.normals.add(vec3(0, 1, 0))
+  node.uvs.add(vec2(0.5, 0.5))
+
+  for i in 0 .. segments:
+    let theta = 2.0f * PI * i.float32 / segments.float32
+    let x = bottomRadius * cos(theta)
+    let z = bottomRadius * sin(theta)
+    node.points.add(vec3(x, halfHeight, z))
+    node.normals.add(vec3(0, 1, 0))
+    node.uvs.add(vec2(0.5 + x / (2 * bottomRadius), 0.5 + z / (2 * bottomRadius)))
+
+  for i in 0 ..< segments:
+    let a = topCenterIdx
+    let b = (topCenterIdx + 1 + i.uint16).uint16
+    let c = (topCenterIdx + 1 + ((i + 1).uint16 mod segments.uint16)).uint16
+    node.indices16.add([a, c, b])
+
+  # top cap
+  let bottomCenterIdx = node.points.len.uint16
+  node.points.add(vec3(0, -halfHeight, 0))
+  node.normals.add(vec3(0, -1, 0))
+  node.uvs.add(vec2(0.5, 0.5))
+
+  for i in 0 .. segments:
+    let theta = 2.0f * PI * i.float32 / segments.float32
+    let x = topRadius * cos(theta)
+    let z = topRadius * sin(theta)
+    node.points.add(vec3(x, -halfHeight, z))
+    node.normals.add(vec3(0, -1, 0))
+    node.uvs.add(vec2(0.5 + x / (2 * topRadius), 0.5 + z / (2 * topRadius)))
+
+  for i in 0 ..< segments:
+    let a = bottomCenterIdx
+    let b = (bottomCenterIdx + 1 + ((i + 1).uint16 mod segments.uint16)).uint16
+    let c = (bottomCenterIdx + 1 + i.uint16).uint16
+    node.indices16.add([a, c, b])
+
+  node.colors = newSeq[ColorRGBX](node.points.len)
+  for i in 0 ..< node.points.len: node.colors[i] = rgbx(100, 200, 255, 255)
+
+  node.visible = true
+  node.pos = vec3(0, 0, 0)
+  node.rot = quat(0, 0, 0, 1)
+  node.scale = vec3(1, 1, 1)
+  return node
+
+proc createCylinderNode(radius, halfHeight: float32, segments: int = 24): Node =
+  createTaperedCylinderNode(radius, radius, halfHeight, segments)
+
+proc createPlanet() =
+  planetNode = createCubeSphereNode(PlanetRadius, 48)
+  rootNode.nodes.add(planetNode)
+
+  let shape = newMeshShape(
+    cast[ptr float32](addr planetNode.points[0].x),
+    planetNode.points.len,
+    addr planetNode.indices32[0],
+    planetNode.indices32.len
+  )
+  if shapeIsNil(shape): return
+
+  let settings = newBodyCreationSettings(
+    shape,
+    vec3(0, 0, 0),
+    quat(0, 0, 0, 1),
+    Static,
+    AllLayers
+  )
+  planetBody = bi.createAndAddBody(settings, DontActivate)
+
+  # Stand (static box) at y=1010.
+  let standHalf = vec3(6.0f, 4.0f, 6.0f)
+  standNode = createBoxNode(standHalf, rgbx(140, 140, 160, 255))
+  standNode.pos = vec3(0, 1010.0f, 0)
+  rootNode.nodes.add(standNode)
+
+  let standShape = newBoxShape(standHalf)
+  let standSettings = newBodyCreationSettings(
+    standShape,
+    standNode.pos,
+    quat(0, 0, 0, 1),
+    Static,
+    AllLayers
+  )
+  standSettings.friction = 0.0
+  standSettings.restitution = 0.0
+  standBody = bi.createAndAddBody(standSettings, DontActivate)
+
+proc createRocket() =
+  rocketNode = createCylinderNode(RocketRadius, RocketHalfHeight)
+  # Place on stand top.
+  let standTop = 1010.0f + 4.0f
+  rocketNode.pos = vec3(0, standTop + RocketHalfHeight, 0)
+  rootNode.nodes.add(rocketNode)
+
+  let shape = newCylinderShape(RocketHalfHeight, RocketRadius)
+  if shapeIsNil(shape): return
+  let settings = newBodyCreationSettings(
+    shape,
+    rocketNode.pos,
+    quat(0, 0, 0, 1),
+    Dynamic,
+    AllLayers
+  )
+  settings.friction = 0.6
+  settings.restitution = 0.0
+  settings.mass = RocketMass
+  settings.linearDamping = 0.0
+  settings.angularDamping = 0.0
+  settings.friction = 1.0
+  settings.restitution = 0.0
+  rocketBody = bi.createAndAddBody(settings, Activate)
+
+proc initOnce() =
+  shader = compileShaderFiles(
+    readFile("data/shaders/normal_quad.vert"),
+    readFile("data/shaders/normal_quad.frag")
+  )
+  rootNode = Node()
+  rootNode.name = "Root"
+  rootNode.visible = true
+  rootNode.pos = vec3(0, 0, 0)
+  rootNode.rot = quat(0, 0, 0, 1)
+  rootNode.scale = vec3(1, 1, 1)
+
+  physics = newPhysicsSystem(
+    maxBodies=128,
+    maxPairs=512,
+    maxConstraints=512
+  )
+  bi = physics.bodyInterface
+  physics.setGravity(vec3(0, 0, 0))
+
+  createPlanet()
+  createRocket()
+  loaded = true
+
+proc cameraMatrix(): Mat4 =
+  translate(vec3(0, 0, -camDistance)) * camRot * translate(-camCenter)
+
+proc updateCamera(target: Vec3): Mat4 =
+  camCenter = target
+  if window.buttonDown[MouseLeft]:
+    let rotSpeed = 300.0f
+    camRot = rotateY(-window.mouseDelta.x.float32 / rotSpeed) * camRot
+    camRot = rotateX(-window.mouseDelta.y.float32 / rotSpeed) * camRot
+  if window.scrollDelta.y > 0: camDistance *= 0.9f
+  if window.scrollDelta.y < 0: camDistance *= 1.1f
+  cameraMatrix()
+
+proc applyRocketInput(dt: float32) =
+  if bodyIsNil(rocketBody): return
+  let pos = bi.getPosition(rocketBody)
+  let rot = bi.getRotation(rocketBody)
+
+  let dirToCenter = (vec3(0, 0, 0) - pos)
+  let gravity = dirToCenter.normalize() * GravityPull
+  bi.addForce(rocketBody, gravity)
+
+  var local = vec3(0, 0, 0)
+  if window.buttonDown[KeyF]: local.y += MainThrust
+  if window.buttonDown[KeyW]: local.z -= SideThrust
+  if window.buttonDown[KeyS]: local.z += SideThrust
+  if window.buttonDown[KeyA]: local.x -= SideThrust
+  if window.buttonDown[KeyD]: local.x += SideThrust
+
+  if local.length > 0.001f:
+    let worldForce = rotateVec(rot, local)
+    let contact = pos + rotateVec(rot, vec3(0, -RocketHalfHeight * 0.8f, 0))
+    bi.addForceAtPosition(rocketBody, worldForce, contact)
+
+proc syncVisuals() =
+  if not bodyIsNil(planetBody):
+    planetNode.pos = bi.getPosition(planetBody)
+    planetNode.rot = bi.getRotation(planetBody)
+  if not bodyIsNil(rocketBody):
+    rocketNode.pos = bi.getPosition(rocketBody)
+    rocketNode.rot = bi.getRotation(rocketBody)
+
+window.onFrame = proc() =
+  if not loaded:
+    initOnce()
+
+  let dt = 1.0f / 60.0f
+  applyRocketInput(dt)
+  physics.update(dt, 1)
+  syncVisuals()
+
+  let target = if not bodyIsNil(rocketBody): bi.getPosition(rocketBody) else: vec3(0, 0, 0)
+  let view = updateCamera(target)
+  proj = perspective(45f, window.size.x.float32 / window.size.y.float32, 0.1f, 6000)
+
+  glClearColor(0.02, 0.02, 0.05, 1)
+  glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+  glEnable(GL_DEPTH_TEST)
+  glEnable(GL_CULL_FACE)
+  glCullFace(GL_BACK)
+
+  glUseProgram(shader)
+  glUniform4f(glGetUniformLocation(shader, "tint"), 1, 1, 1, 1)
+  glUniform1i(glGetUniformLocation(shader, "flatNormal"), 1)
+  glUniform1i(glGetUniformLocation(shader, "normalColoring"), 1)
+
+  rootNode.draw(
+    shader,
+    mat4(),
+    view,
+    proj,
+    color(1, 1, 1, 1)
+  )
+
+  window.swapBuffers()
+
+while not window.closeRequested:
+  pollEvents()

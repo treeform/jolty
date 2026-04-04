@@ -1,0 +1,287 @@
+import std/[os, strutils]
+
+when not defined(cpp):
+  {.error: "jolty requires Nim's C++ backend; use `nim cpp` or `nim cpp -r`.".}
+
+const
+  packageRoot = currentSourcePath.parentDir().parentDir()
+  joltDir = packageRoot / "JoltPhysics"
+  cppDir = packageRoot / "cpp"
+  joltInclude = joltDir.replace("\\", "/")
+  cppInclude = cppDir.replace("\\", "/")
+  joltRoot = joltInclude & "/"
+
+{.passC: "-I" & joltInclude.}
+{.passC: "-I" & cppInclude.}
+{.compile: joltRoot & "Jolt/RegisterTypes.cpp".}
+{.compile: joltRoot & "Jolt/AABBTree/AABBTreeBuilder.cpp".}
+{.compile: joltRoot & "Jolt/Core/Color.cpp".}
+{.compile: joltRoot & "Jolt/Core/Factory.cpp".}
+{.compile: joltRoot & "Jolt/Core/IssueReporting.cpp".}
+# {.compile: joltRoot & "Jolt/Core/JobSystemSingleThreaded.cpp".}
+{.compile: joltRoot & "Jolt/Core/JobSystemThreadPool.cpp".}
+{.compile: joltRoot & "Jolt/Core/JobSystemWithBarrier.cpp".}
+{.compile: joltRoot & "Jolt/Core/LinearCurve.cpp".}
+{.compile: joltRoot & "Jolt/Core/Memory.cpp".}
+# {.compile: joltRoot & "Jolt/Core/Profiler.cpp".}
+{.compile: joltRoot & "Jolt/Core/RTTI.cpp".}
+{.compile: joltRoot & "Jolt/Core/Semaphore.cpp".}
+{.compile: joltRoot & "Jolt/Core/StringTools.cpp".}
+# {.compile: joltRoot & "Jolt/Core/TickCounter.cpp".}
+{.compile: joltRoot & "Jolt/Geometry/ConvexHullBuilder.cpp".}
+{.compile: joltRoot & "Jolt/Geometry/ConvexHullBuilder2D.cpp".}
+{.compile: joltRoot & "Jolt/Geometry/Indexify.cpp".}
+{.compile: joltRoot & "Jolt/Geometry/OrientedBox.cpp".}
+# {.compile: joltRoot & "Jolt/Math/Vec3.cpp".}
+# {.compile: joltRoot & "Jolt/ObjectStream/ObjectStream.cpp".}
+# {.compile: joltRoot & "Jolt/ObjectStream/ObjectStreamBinaryIn.cpp".}
+# {.compile: joltRoot & "Jolt/ObjectStream/ObjectStreamBinaryOut.cpp".}
+# {.compile: joltRoot & "Jolt/ObjectStream/ObjectStreamIn.cpp".}
+# {.compile: joltRoot & "Jolt/ObjectStream/ObjectStreamOut.cpp".}
+# {.compile: joltRoot & "Jolt/ObjectStream/ObjectStreamTextIn.cpp".}
+# {.compile: joltRoot & "Jolt/ObjectStream/ObjectStreamTextOut.cpp".}
+{.compile: joltRoot & "Jolt/ObjectStream/SerializableObject.cpp".}
+# {.compile: joltRoot & "Jolt/ObjectStream/TypeDeclarations.cpp".}
+# {.compile: joltRoot & "Jolt/Physics/DeterminismLog.cpp".}
+{.compile: joltRoot & "Jolt/Physics/IslandBuilder.cpp".}
+{.compile: joltRoot & "Jolt/Physics/LargeIslandSplitter.cpp".}
+{.compile: joltRoot & "Jolt/Physics/PhysicsScene.cpp".}
+{.compile: joltRoot & "Jolt/Physics/PhysicsSystem.cpp".}
+{.compile: joltRoot & "Jolt/Physics/PhysicsUpdateContext.cpp".}
+# {.compile: joltRoot & "Jolt/Physics/StateRecorderImpl.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Body/Body.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Body/BodyCreationSettings.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Body/BodyInterface.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Body/BodyManager.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Body/MassProperties.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Body/MotionProperties.cpp".}
+# {.compile: joltRoot & "Jolt/Physics/Character/Character.cpp".}
+# {.compile: joltRoot & "Jolt/Physics/Character/CharacterBase.cpp".}
+# {.compile: joltRoot & "Jolt/Physics/Character/CharacterVirtual.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/CastConvexVsTriangles.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/CastSphereVsTriangles.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/CollideConvexVsTriangles.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/CollideSphereVsTriangles.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/CollisionDispatch.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/CollisionGroup.cpp".}
+# {.compile: joltRoot & "Jolt/Physics/Collision/EstimateCollisionResponse.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/GroupFilter.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/GroupFilterTable.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/ManifoldBetweenTwoFaces.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/NarrowPhaseQuery.cpp".}
+# {.compile: joltRoot & "Jolt/Physics/Collision/NarrowPhaseStats.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/PhysicsMaterial.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/PhysicsMaterialSimple.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/TransformedShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/BroadPhase/BroadPhase.cpp".}
+# {.compile: joltRoot & "Jolt/Physics/Collision/BroadPhase/BroadPhaseBruteForce.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/BroadPhase/BroadPhaseQuadTree.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/BroadPhase/QuadTree.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/BoxShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/CapsuleShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/CompoundShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/ConvexHullShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/ConvexShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/CylinderShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/DecoratedShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/EmptyShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/HeightFieldShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/MeshShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/MutableCompoundShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/PlaneShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/RotatedTranslatedShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/ScaledShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/Shape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/SphereShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/StaticCompoundShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/TaperedCapsuleShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/TaperedCylinderShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Collision/Shape/TriangleShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/ConeConstraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/Constraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/ConstraintManager.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/ContactConstraintManager.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/DistanceConstraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/FixedConstraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/GearConstraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/HingeConstraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/MotorSettings.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/PathConstraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/PathConstraintPath.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/PathConstraintPathHermite.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/PointConstraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/PulleyConstraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/RackAndPinionConstraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/SixDOFConstraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/SliderConstraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/SpringSettings.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/SwingTwistConstraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Constraints/TwoBodyConstraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Ragdoll/Ragdoll.cpp".}
+{.compile: joltRoot & "Jolt/Physics/SoftBody/SoftBodyCreationSettings.cpp".}
+{.compile: joltRoot & "Jolt/Physics/SoftBody/SoftBodyMotionProperties.cpp".}
+{.compile: joltRoot & "Jolt/Physics/SoftBody/SoftBodyShape.cpp".}
+{.compile: joltRoot & "Jolt/Physics/SoftBody/SoftBodySharedSettings.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Vehicle/MotorcycleController.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Vehicle/TrackedVehicleController.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Vehicle/VehicleAntiRollBar.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Vehicle/VehicleCollisionTester.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Vehicle/VehicleConstraint.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Vehicle/VehicleController.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Vehicle/VehicleDifferential.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Vehicle/VehicleEngine.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Vehicle/VehicleTrack.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Vehicle/VehicleTransmission.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Vehicle/Wheel.cpp".}
+{.compile: joltRoot & "Jolt/Physics/Vehicle/WheeledVehicleController.cpp".}
+# {.compile: joltRoot & "Jolt/Renderer/DebugRenderer.cpp".}
+# {.compile: joltRoot & "Jolt/Renderer/DebugRendererPlayback.cpp".}
+# {.compile: joltRoot & "Jolt/Renderer/DebugRendererRecorder.cpp".}
+# {.compile: joltRoot & "Jolt/Renderer/DebugRendererSimple.cpp".}
+{.compile: joltRoot & "Jolt/Skeleton/SkeletalAnimation.cpp".}
+{.compile: joltRoot & "Jolt/Skeleton/Skeleton.cpp".}
+{.compile: joltRoot & "Jolt/Skeleton/SkeletonMapper.cpp".}
+{.compile: joltRoot & "Jolt/Skeleton/SkeletonPose.cpp".}
+{.compile: joltRoot & "Jolt/TriangleSplitter/TriangleSplitter.cpp".}
+{.compile: joltRoot & "Jolt/TriangleSplitter/TriangleSplitterBinning.cpp".}
+{.compile: joltRoot & "Jolt/TriangleSplitter/TriangleSplitterMean.cpp".}
+
+
+{.compile: cppInclude & "/jolt.cpp".}
+
+import vmath
+
+const Static* = 0
+const Kinematic* = 1
+const Dynamic* = 2
+const AllLayers* = 0
+
+type
+  ShapeObj {.importc: "JPH::Shape", header: "jolt.h", nodecl.} = object
+  Shape* = ptr ShapeObj
+  BoxShape* = Shape
+  SphereShape* = Shape
+  CylinderShape* = Shape
+  CapsuleShape* = Shape
+  TaperedCapsuleShape* = Shape
+  TaperedCylinderShape* = Shape
+  MutableCompoundShapeSettingsObj {.importc: "JPH::MutableCompoundShapeSettings", header: "jolt.h", nodecl.} = object
+  MutableCompoundShapeSettings* = ptr MutableCompoundShapeSettingsObj
+  HeightFieldShape* = Shape
+
+  PhysicsSystemObj {.importc: "MyPhysicsSystem", header: "jolt.h", nodecl.} = object
+  PhysicsSystem* = ptr PhysicsSystemObj
+
+  BodyInterfaceObj {.importc: "JPH::BodyInterface", header: "jolt.h", nodecl.} = object
+  BodyInterface* = ptr BodyInterfaceObj
+
+  BodyIDObj {.importc: "JPH::BodyID", header: "jolt.h", nodecl.} = object
+  BodyID* = ptr BodyIDObj
+
+  BodyCreationSettingsObj {.importc: "JPH::BodyCreationSettings", header: "jolt.h", nodecl.} = object
+  BodyCreationSettings* = ptr BodyCreationSettingsObj
+
+  EActivation* = distinct int
+  EOverrideMassProperties* {.importc: "JPH::EOverrideMassProperties", header: "jolt.h".} = enum
+    CalculateMassAndInertia,
+    CalculateInertia,
+    MassAndInertiaProvided
+const Activate* = EActivation(0)
+const DontActivate* = EActivation(1)
+
+proc newPhysicsSystem*(maxBodies: int, maxPairs: int, maxConstraints: int): PhysicsSystem {.importc: "newPhysicsSystem", header: "jolt.h".}
+proc bodyInterface*(physics: PhysicsSystem): BodyInterface {.importc: "bodyInterface", header: "jolt.h".}
+proc createAndAddBody*(bi: BodyInterface, settings: BodyCreationSettings, activation: EActivation): BodyID {.importc: "createAndAddBody", header: "jolt.h".}
+proc removeBody*(bi: BodyInterface, bodyId: BodyID) {.importc: "RemoveBody", header: "jolt.h".}
+proc destroyBody*(bi: BodyInterface, bodyId: BodyID) {.importc: "DestroyBody", header: "jolt.h".}
+proc setGravity*(physics: PhysicsSystem, gravity: Vec3) =
+  proc setGravityInternal(physics: PhysicsSystem, x, y, z: float32) {.importc: "SetGravity", header: "jolt.h".}
+  setGravityInternal(physics, gravity.x, gravity.y, gravity.z)
+
+proc setPosition*(bi: BodyInterface, bodyId: BodyID, pos: Vec3, activation: EActivation = Activate) =
+  proc setPositionInternal(bi: BodyInterface, bodyId: BodyID, x, y, z: float32, activation: int) {.importc: "SetPosition", header: "jolt.h".}
+  setPositionInternal(bi, bodyId, pos.x, pos.y, pos.z, activation.int)
+
+proc setRotation*(bi: BodyInterface, bodyId: BodyID, rot: Quat, activation: EActivation = Activate) =
+  proc setRotationInternal(bi: BodyInterface, bodyId: BodyID, x, y, z, w: float32, activation: int) {.importc: "SetRotation", header: "jolt.h".}
+  setRotationInternal(bi, bodyId, rot.x, rot.y, rot.z, rot.w, activation.int)
+
+proc setLinearAndAngularVelocity*(bi: BodyInterface, bodyId: BodyID, linear, angular: Vec3) =
+  proc setLinearAndAngularVelocityInternal(bi: BodyInterface, bodyId: BodyID, lx, ly, lz, ax, ay, az: float32) {.importc: "SetLinearAndAngularVelocity", header: "jolt.h".}
+  setLinearAndAngularVelocityInternal(bi, bodyId, linear.x, linear.y, linear.z, angular.x, angular.y, angular.z)
+
+proc addForce*(bi: BodyInterface, bodyId: BodyID, force: Vec3) =
+  proc addForceInternal(bi: BodyInterface, bodyId: BodyID, fx, fy, fz: float32) {.importc: "ApplyForce", header: "jolt.h".}
+  addForceInternal(bi, bodyId, force.x, force.y, force.z)
+
+proc addForceAtPosition*(bi: BodyInterface, bodyId: BodyID, force, point: Vec3) =
+  proc addForceAtPositionInternal(bi: BodyInterface, bodyId: BodyID, fx, fy, fz, px, py, pz: float32) {.importc: "ApplyForceAtPosition", header: "jolt.h".}
+  addForceAtPositionInternal(bi, bodyId, force.x, force.y, force.z, point.x, point.y, point.z)
+
+proc getPosition*(bi: BodyInterface, bodyId: BodyID): Vec3 =
+  var x, y, z: float32
+  proc getPositionInternal(bi: BodyInterface, bodyId: BodyID, x, y, z: ptr float32) {.importc: "GetPosition", header: "jolt.h".}
+  getPositionInternal(bi, bodyId, addr x, addr y, addr z)
+  result = vec3(x, y, z)
+
+proc getRotation*(bi: BodyInterface, bodyId: BodyID): Quat =
+  var x, y, z, w: float32
+  proc getRotationInternal(bi: BodyInterface, bodyId: BodyID, x, y, z, w: ptr float32) {.importc: "GetRotation", header: "jolt.h".}
+  getRotationInternal(bi, bodyId, addr x, addr y, addr z, addr w)
+  result = quat(x, y, z, w)
+
+proc update*(physics: PhysicsSystem, dt: float, numSubSteps: int) {.importc: "Update", header: "jolt.h".}
+proc destroy*(physics: PhysicsSystem) {.importc: "Destroy", header: "jolt.h".}
+
+proc newBoxShape*(size: Vec3): BoxShape =
+  proc newBoxShapeInternal(x, y, z: float32): BoxShape {.importc: "newBoxShape", header: "jolt.h".}
+  newBoxShapeInternal(size.x, size.y, size.z)
+
+proc newSphereShape*(radius: float32): SphereShape =
+  proc newSphereShapeInternal(radius: float32): SphereShape {.importc: "newSphereShape", header: "jolt.h".}
+  newSphereShapeInternal(radius)
+
+proc newCylinderShape*(halfHeight, radius: float32): CylinderShape =
+  proc newCylinderShapeInternal(halfHeight, radius: float32): CylinderShape {.importc: "newCylinderShape", header: "jolt.h".}
+  newCylinderShapeInternal(halfHeight, radius)
+
+proc newCapsuleShape*(halfHeight, radius: float32): CapsuleShape =
+  proc newCapsuleShapeInternal(halfHeight, radius: float32): CapsuleShape {.importc: "newCapsuleShape", header: "jolt.h".}
+  newCapsuleShapeInternal(halfHeight, radius)
+
+proc newTaperedCapsuleShape*(halfHeight, topRadius, bottomRadius: float32): TaperedCapsuleShape =
+  proc newTaperedCapsuleShapeInternal(halfHeight, topRadius, bottomRadius: float32): TaperedCapsuleShape {.importc: "newTaperedCapsuleShape", header: "jolt.h".}
+  newTaperedCapsuleShapeInternal(halfHeight, topRadius, bottomRadius)
+
+proc newTaperedCylinderShape*(halfHeight, topRadius, bottomRadius: float32): TaperedCylinderShape =
+  proc newTaperedCylinderShapeInternal(halfHeight, topRadius, bottomRadius: float32): TaperedCylinderShape {.importc: "newTaperedCylinderShape", header: "jolt.h".}
+  newTaperedCylinderShapeInternal(halfHeight, topRadius, bottomRadius)
+
+proc newMeshShape*(vertices: ptr float32, vertexCount: int, indices: ptr uint32, indexCount: int): Shape =
+  proc newMeshShapeInternal(vertices: ptr float32, vertexCount: int, indices: ptr uint32, indexCount: int): Shape {.importc: "newMeshShape", header: "jolt.h".}
+  newMeshShapeInternal(vertices, vertexCount, indices, indexCount)
+
+proc newMutableCompoundShapeSettings*(): MutableCompoundShapeSettings {.importc: "newMutableCompoundShapeSettings", header: "jolt.h".}
+proc compoundAddShape*(settings: MutableCompoundShapeSettings, pos: Vec3, rot: Quat, shape: Shape) =
+  proc compoundAddShapeInternal(settings: MutableCompoundShapeSettings, px, py, pz, qx, qy, qz, qw: float32, shape: Shape) {.importc: "compoundAddShape", header: "jolt.h".}
+  compoundAddShapeInternal(settings, pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, rot.w, shape)
+proc compoundCreateShape*(settings: MutableCompoundShapeSettings): Shape {.importc: "compoundCreateShape", header: "jolt.h".}
+proc destroyMutableCompoundShapeSettings*(settings: MutableCompoundShapeSettings) {.importc: "destroyMutableCompoundShapeSettings", header: "jolt.h".}
+proc newHeightFieldShape*(samples: ptr float32, sampleCount: int, offset, scale: Vec3): HeightFieldShape =
+  proc newHeightFieldShapeInternal(samples: ptr float32, sampleCount: int, offsetX, offsetY, offsetZ, scaleX, scaleY, scaleZ: float32): HeightFieldShape {.importc: "newHeightFieldShape", header: "jolt.h".}
+  newHeightFieldShapeInternal(samples, sampleCount, offset.x, offset.y, offset.z, scale.x, scale.y, scale.z)
+
+proc newBodyCreationSettings*(shape: Shape, position: Vec3, rotation: Quat, motionType: int, layer: int): BodyCreationSettings =
+  proc newBodyCreationSettingsInternal(shape: Shape, px, py, pz, rx, ry, rz, rw: float32, motionType, layer: int): BodyCreationSettings {.importc: "newBodyCreationSettings", header: "jolt.h".}
+  newBodyCreationSettingsInternal(shape, position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w, motionType, layer)
+
+proc `friction=`*(settings: BodyCreationSettings, friction: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mFriction = #", header: "jolt.h".}
+proc `restitution=`*(settings: BodyCreationSettings, restitution: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mRestitution = #", header: "jolt.h".}
+proc `overrideMassProperties=`*(settings: BodyCreationSettings, value: EOverrideMassProperties) {.importcpp: "((JPH::BodyCreationSettings*)#)->mOverrideMassProperties = #", header: "jolt.h".}
+proc `overrideMass=`*(settings: BodyCreationSettings, mass: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mMassPropertiesOverride.mMass = #", header: "jolt.h".}
+proc `mass=`*(settings: BodyCreationSettings, mass: float32) =
+  settings.overrideMassProperties = CalculateInertia
+  settings.overrideMass = mass
+proc `linearDamping=`*(settings: BodyCreationSettings, damping: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mLinearDamping = #", header: "jolt.h".}
+proc `angularDamping=`*(settings: BodyCreationSettings, damping: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mAngularDamping = #", header: "jolt.h".}
