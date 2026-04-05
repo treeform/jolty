@@ -8,7 +8,7 @@
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 
 struct MyPhysicsSystem;
-struct NimVec3 { float x, y, z; };
+struct NimVec3 { double x, y, z; };
 struct NimQuat { float x, y, z, w; };
 
 extern "C" {
@@ -17,13 +17,13 @@ extern "C" {
     JPH::BodyID* createAndAddBody(JPH::BodyInterface* bi, JPH::BodyCreationSettings* settings, int activation);
     void RemoveBody(JPH::BodyInterface* bi, JPH::BodyID* id);
     void DestroyBody(JPH::BodyInterface* bi, JPH::BodyID* id);
-    void GetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z);
+    void GetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, double* x, double* y, double* z);
     void GetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z, float* w);
-    void SetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, float x, float y, float z, int activation);
+    void SetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, double x, double y, double z, int activation);
     void SetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float x, float y, float z, float w, int activation);
     void SetLinearAndAngularVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float lx, float ly, float lz, float ax, float ay, float az);
     void ApplyForce(JPH::BodyInterface* bi, JPH::BodyID* id, float fx, float fy, float fz);
-    void ApplyForceAtPosition(JPH::BodyInterface* bi, JPH::BodyID* id, float fx, float fy, float fz, float px, float py, float pz);
+    void ApplyForceAtPosition(JPH::BodyInterface* bi, JPH::BodyID* id, float fx, float fy, float fz, double px, double py, double pz);
     void Update(MyPhysicsSystem* sys, float dt, int num_sub_steps);
     void Destroy(MyPhysicsSystem* sys);
     void SetGravity(MyPhysicsSystem* sys, float x, float y, float z);
@@ -39,5 +39,5 @@ extern "C" {
     JPH::Shape* compoundCreateShape(JPH::MutableCompoundShapeSettings* settings);
     void destroyMutableCompoundShapeSettings(JPH::MutableCompoundShapeSettings* settings);
     JPH::Shape* newHeightFieldShape(const float* samples, int sample_count, float offset_x, float offset_y, float offset_z, float scale_x, float scale_y, float scale_z);
-    JPH::BodyCreationSettings* newBodyCreationSettings(JPH::Shape* shape, float px, float py, float pz, float rx, float ry, float rz, float rw, int motion_type, int layer);
+    JPH::BodyCreationSettings* newBodyCreationSettings(JPH::Shape* shape, double px, double py, double pz, float rx, float ry, float rz, float rw, int motion_type, int layer);
 }

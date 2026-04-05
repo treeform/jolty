@@ -838,7 +838,7 @@ window.onFrame = proc() =
   # Apply flying input as forces on the first object.
   if bodyIds.len > 0:
     let controlledId = bodyIds[0]
-    let pos = bi.getPosition(controlledId)
+    let pos64 = bi.getPosition(controlledId)
 
     var input = vec3(0, 0, 0)
     if window.buttonDown[KeyW]: input.z -= 1
@@ -852,7 +852,7 @@ window.onFrame = proc() =
       let totalForce = input * 200.0f
       let rot = bi.getRotation(controlledId)
       let worldForce = rotateVec(rot, totalForce)
-      let contact = pos + rotateVec(rot, vec3(0, -0.6, 0))
+      let contact = pos64 + rotateVec(rot, vec3(0, -0.6, 0)).toRVec3
       bi.addForceAtPosition(controlledId, worldForce, contact)
 
       let dir = worldForce.normalize()
@@ -869,7 +869,7 @@ window.onFrame = proc() =
 
       let lenScale = 0.5f + min(totalForce.length * 0.001f, 2.0f)
       forceNode.visible = true
-      forceNode.pos = contact
+      forceNode.pos = contact.toVec3
       forceNode.rot = indicatorRot
       forceNode.scale = vec3(1, lenScale, 1)
     else:
@@ -918,14 +918,14 @@ window.onFrame = proc() =
   # Update boxes from physics
   let floorPos = bi.getPosition(floorId)
   let floorRot = bi.getRotation(floorId)
-  terrainNode.pos = floorPos
+  terrainNode.pos = floorPos.toVec3
   terrainNode.rot = floorRot
   floorNode.visible = false
 
   for i in 0 ..< bodyIds.len:
     let pos = bi.getPosition(bodyIds[i])
     let rot = bi.getRotation(bodyIds[i])
-    visualNodes[i].pos = pos
+    visualNodes[i].pos = pos.toVec3
     visualNodes[i].rot = rot
 
   # Draw root node (draws all children)

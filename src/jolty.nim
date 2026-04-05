@@ -11,6 +11,7 @@ const
   cppInclude = cppDir.replace("\\", "/")
   joltRoot = joltInclude & "/"
 
+{.passC: "-DJPH_DOUBLE_PRECISION".}
 {.passC: "-I" & joltInclude.}
 {.passC: "-I" & cppInclude.}
 {.compile: joltRoot & "Jolt/RegisterTypes.cpp".}
@@ -158,6 +159,7 @@ const Dynamic* = 2
 const AllLayers* = 0
 
 type
+  RVec3* = DVec3
   ShapeObj {.importc: "JPH::Shape", header: "jolt.h", nodecl.} = object
   Shape* = ptr ShapeObj
   BoxShape* = Shape
@@ -190,6 +192,12 @@ type
 const Activate* = EActivation(0)
 const DontActivate* = EActivation(1)
 
+proc toRVec3*(value: Vec3): RVec3 =
+  dvec3(value.x.float64, value.y.float64, value.z.float64)
+
+proc toVec3*(value: RVec3): Vec3 =
+  vec3(value.x.float32, value.y.float32, value.z.float32)
+
 proc newPhysicsSystem*(maxBodies: int, maxPairs: int, maxConstraints: int): PhysicsSystem {.importc: "newPhysicsSystem", header: "jolt.h".}
 proc bodyInterface*(physics: PhysicsSystem): BodyInterface {.importc: "bodyInterface", header: "jolt.h".}
 proc createAndAddBody*(bi: BodyInterface, settings: BodyCreationSettings, activation: EActivation): BodyID {.importc: "createAndAddBody", header: "jolt.h".}
@@ -199,9 +207,12 @@ proc setGravity*(physics: PhysicsSystem, gravity: Vec3) =
   proc setGravityInternal(physics: PhysicsSystem, x, y, z: float32) {.importc: "SetGravity", header: "jolt.h".}
   setGravityInternal(physics, gravity.x, gravity.y, gravity.z)
 
-proc setPosition*(bi: BodyInterface, bodyId: BodyID, pos: Vec3, activation: EActivation = Activate) =
-  proc setPositionInternal(bi: BodyInterface, bodyId: BodyID, x, y, z: float32, activation: int) {.importc: "SetPosition", header: "jolt.h".}
+proc setPosition*(bi: BodyInterface, bodyId: BodyID, pos: RVec3, activation: EActivation = Activate) =
+  proc setPositionInternal(bi: BodyInterface, bodyId: BodyID, x, y, z: float64, activation: int) {.importc: "SetPosition", header: "jolt.h".}
   setPositionInternal(bi, bodyId, pos.x, pos.y, pos.z, activation.int)
+
+proc setPosition*(bi: BodyInterface, bodyId: BodyID, pos: Vec3, activation: EActivation = Activate) =
+  bi.setPosition(bodyId, pos.toRVec3, activation)
 
 proc setRotation*(bi: BodyInterface, bodyId: BodyID, rot: Quat, activation: EActivation = Activate) =
   proc setRotationInternal(bi: BodyInterface, bodyId: BodyID, x, y, z, w: float32, activation: int) {.importc: "SetRotation", header: "jolt.h".}
@@ -215,15 +226,18 @@ proc addForce*(bi: BodyInterface, bodyId: BodyID, force: Vec3) =
   proc addForceInternal(bi: BodyInterface, bodyId: BodyID, fx, fy, fz: float32) {.importc: "ApplyForce", header: "jolt.h".}
   addForceInternal(bi, bodyId, force.x, force.y, force.z)
 
-proc addForceAtPosition*(bi: BodyInterface, bodyId: BodyID, force, point: Vec3) =
-  proc addForceAtPositionInternal(bi: BodyInterface, bodyId: BodyID, fx, fy, fz, px, py, pz: float32) {.importc: "ApplyForceAtPosition", header: "jolt.h".}
+proc addForceAtPosition*(bi: BodyInterface, bodyId: BodyID, force: Vec3, point: RVec3) =
+  proc addForceAtPositionInternal(bi: BodyInterface, bodyId: BodyID, fx, fy, fz: float32, px, py, pz: float64) {.importc: "ApplyForceAtPosition", header: "jolt.h".}
   addForceAtPositionInternal(bi, bodyId, force.x, force.y, force.z, point.x, point.y, point.z)
 
-proc getPosition*(bi: BodyInterface, bodyId: BodyID): Vec3 =
-  var x, y, z: float32
-  proc getPositionInternal(bi: BodyInterface, bodyId: BodyID, x, y, z: ptr float32) {.importc: "GetPosition", header: "jolt.h".}
+proc addForceAtPosition*(bi: BodyInterface, bodyId: BodyID, force, point: Vec3) =
+  bi.addForceAtPosition(bodyId, force, point.toRVec3)
+
+proc getPosition*(bi: BodyInterface, bodyId: BodyID): RVec3 =
+  var x, y, z: float64
+  proc getPositionInternal(bi: BodyInterface, bodyId: BodyID, x, y, z: ptr float64) {.importc: "GetPosition", header: "jolt.h".}
   getPositionInternal(bi, bodyId, addr x, addr y, addr z)
-  result = vec3(x, y, z)
+  result = dvec3(x, y, z)
 
 proc getRotation*(bi: BodyInterface, bodyId: BodyID): Quat =
   var x, y, z, w: float32
@@ -272,9 +286,12 @@ proc newHeightFieldShape*(samples: ptr float32, sampleCount: int, offset, scale:
   proc newHeightFieldShapeInternal(samples: ptr float32, sampleCount: int, offsetX, offsetY, offsetZ, scaleX, scaleY, scaleZ: float32): HeightFieldShape {.importc: "newHeightFieldShape", header: "jolt.h".}
   newHeightFieldShapeInternal(samples, sampleCount, offset.x, offset.y, offset.z, scale.x, scale.y, scale.z)
 
-proc newBodyCreationSettings*(shape: Shape, position: Vec3, rotation: Quat, motionType: int, layer: int): BodyCreationSettings =
-  proc newBodyCreationSettingsInternal(shape: Shape, px, py, pz, rx, ry, rz, rw: float32, motionType, layer: int): BodyCreationSettings {.importc: "newBodyCreationSettings", header: "jolt.h".}
+proc newBodyCreationSettings*(shape: Shape, position: RVec3, rotation: Quat, motionType: int, layer: int): BodyCreationSettings =
+  proc newBodyCreationSettingsInternal(shape: Shape, px, py, pz: float64, rx, ry, rz, rw: float32, motionType, layer: int): BodyCreationSettings {.importc: "newBodyCreationSettings", header: "jolt.h".}
   newBodyCreationSettingsInternal(shape, position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w, motionType, layer)
+
+proc newBodyCreationSettings*(shape: Shape, position: Vec3, rotation: Quat, motionType: int, layer: int): BodyCreationSettings =
+  newBodyCreationSettings(shape, position.toRVec3, rotation, motionType, layer)
 
 proc `friction=`*(settings: BodyCreationSettings, friction: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mFriction = #", header: "jolt.h".}
 proc `restitution=`*(settings: BodyCreationSettings, restitution: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mRestitution = #", header: "jolt.h".}

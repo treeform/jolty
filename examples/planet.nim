@@ -321,7 +321,8 @@ proc updateCamera(target: Vec3): Mat4 =
 
 proc applyRocketInput(dt: float32) =
   if bodyIsNil(rocketBody): return
-  let pos = bi.getPosition(rocketBody)
+  let pos64 = bi.getPosition(rocketBody)
+  let pos = pos64.toVec3
   let rot = bi.getRotation(rocketBody)
 
   let dirToCenter = (vec3(0, 0, 0) - pos)
@@ -337,15 +338,15 @@ proc applyRocketInput(dt: float32) =
 
   if local.length > 0.001f:
     let worldForce = rotateVec(rot, local)
-    let contact = pos + rotateVec(rot, vec3(0, -RocketHalfHeight * 0.8f, 0))
+    let contact = pos64 + rotateVec(rot, vec3(0, -RocketHalfHeight * 0.8f, 0)).toRVec3
     bi.addForceAtPosition(rocketBody, worldForce, contact)
 
 proc syncVisuals() =
   if not bodyIsNil(planetBody):
-    planetNode.pos = bi.getPosition(planetBody)
+    planetNode.pos = bi.getPosition(planetBody).toVec3
     planetNode.rot = bi.getRotation(planetBody)
   if not bodyIsNil(rocketBody):
-    rocketNode.pos = bi.getPosition(rocketBody)
+    rocketNode.pos = bi.getPosition(rocketBody).toVec3
     rocketNode.rot = bi.getRotation(rocketBody)
 
 window.onFrame = proc() =
@@ -357,7 +358,7 @@ window.onFrame = proc() =
   physics.update(dt, 1)
   syncVisuals()
 
-  let target = if not bodyIsNil(rocketBody): bi.getPosition(rocketBody) else: vec3(0, 0, 0)
+  let target = if not bodyIsNil(rocketBody): bi.getPosition(rocketBody).toVec3 else: vec3(0, 0, 0)
   let view = updateCamera(target)
   proj = perspective(45f, window.size.x.float32 / window.size.y.float32, 0.1f, 6000)
 

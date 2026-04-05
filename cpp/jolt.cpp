@@ -137,12 +137,12 @@ extern "C" void DestroyBody(JPH::BodyInterface* bi, JPH::BodyID* id)
     delete id;
 }
 
-extern "C" void GetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z)
+extern "C" void GetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, double* x, double* y, double* z)
 {
     JPH::RVec3 pos = bi->GetPosition(*id);
-    *x = (float)pos.GetX();
-    *y = (float)pos.GetY();
-    *z = (float)pos.GetZ();
+    *x = pos.GetX();
+    *y = pos.GetY();
+    *z = pos.GetZ();
 }
 
 extern "C" void GetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z, float* w)
@@ -154,7 +154,7 @@ extern "C" void GetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, f
     *w = q.GetW();
 }
 
-extern "C" void SetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, float x, float y, float z, int activation)
+extern "C" void SetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, double x, double y, double z, int activation)
 {
     bi->SetPosition(*id, JPH::RVec3(x, y, z), (JPH::EActivation)activation);
 }
@@ -174,7 +174,7 @@ extern "C" void ApplyForce(JPH::BodyInterface* bi, JPH::BodyID* id, float fx, fl
     bi->AddForce(*id, JPH::Vec3(fx, fy, fz), JPH::EActivation::Activate);
 }
 
-extern "C" void ApplyForceAtPosition(JPH::BodyInterface* bi, JPH::BodyID* id, float fx, float fy, float fz, float px, float py, float pz)
+extern "C" void ApplyForceAtPosition(JPH::BodyInterface* bi, JPH::BodyID* id, float fx, float fy, float fz, double px, double py, double pz)
 {
     JPH::Vec3 force(fx, fy, fz);
     JPH::RVec3 point(px, py, pz);
@@ -312,7 +312,7 @@ extern "C" JPH::Shape* newHeightFieldShape(const float* samples, int sample_coun
     return shape;
 }
 
-extern "C" JPH::BodyCreationSettings* newBodyCreationSettings(JPH::Shape* shape, float px, float py, float pz, float rx, float ry, float rz, float rw, int motion_type, int layer)
+extern "C" JPH::BodyCreationSettings* newBodyCreationSettings(JPH::Shape* shape, double px, double py, double pz, float rx, float ry, float rz, float rw, int motion_type, int layer)
 {
     return new JPH::BodyCreationSettings(shape, JPH::RVec3(px, py, pz), JPH::Quat(rx, ry, rz, rw), (JPH::EMotionType)motion_type, (JPH::ObjectLayer)layer);
 }
