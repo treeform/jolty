@@ -145,6 +145,14 @@ extern "C" void GetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, double* x, 
     *z = pos.GetZ();
 }
 
+extern "C" void GetLinearVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z)
+{
+    JPH::Vec3 velocity = bi->GetLinearVelocity(*id);
+    *x = velocity.GetX();
+    *y = velocity.GetY();
+    *z = velocity.GetZ();
+}
+
 extern "C" void GetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z, float* w)
 {
     JPH::Quat q = bi->GetRotation(*id);

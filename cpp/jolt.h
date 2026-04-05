@@ -18,6 +18,7 @@ extern "C" {
     void RemoveBody(JPH::BodyInterface* bi, JPH::BodyID* id);
     void DestroyBody(JPH::BodyInterface* bi, JPH::BodyID* id);
     void GetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, double* x, double* y, double* z);
+    void GetLinearVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z);
     void GetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z, float* w);
     void SetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, double x, double y, double z, int activation);
     void SetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float x, float y, float z, float w, int activation);

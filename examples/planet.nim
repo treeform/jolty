@@ -1,6 +1,6 @@
 import
-  std/[math, random],
-  opengl, windy, chroma, vmath,
+  std/[os, math, random, strformat, strutils],
+  opengl, windy, chroma, silky, vmath,
   gltf/[common, models],
   shared/[mesh_primitives, shaders],
   ../src/jolty
@@ -23,6 +23,10 @@ const
   GravityPull = 200.0f
   MainThrust = 2000.0f
   SideThrust = 600.0f
+  ThemeDir = "examples/data"
+  ThemeFontPath = ThemeDir / "IBMPlexSans-Regular.ttf"
+  UiAtlasPath = "tmp/atlas.png"
+  ThemePrefix = ThemeDir.replace("\\", "/") & "/"
 
 var window = newWindow(
   "Jolt Cube Planet",
@@ -33,7 +37,16 @@ makeContextCurrent(window)
 loadExtensions()
 
 var
+  sk: Silky
+  showControlWindow = true
   shader: GLuint
+  orbitShader: GLuint
+  orbitVao: GLuint
+  orbitVbo: GLuint
+  orbitPoints: seq[Vec3]
+  showOrbitPreview = true
+  orbitPreviewSteps = 720
+  orbitPreviewStepScale = 20.0f
   rootNode: Node
   planetNode: Node
   rocketNode: Node
@@ -48,6 +61,167 @@ var
   camCenter = vec3(0, 0, 0)
   camDistance = 250.0f
   proj = perspective(45f, window.size.x.float32 / window.size.y.float32, 0.1f, 6000)
+
+const OrbitVertShader = """
+#version 410
+layout(location = 0) in vec3 vertexPosition;
+
+uniform mat4 model;
+uniform mat4 view;
+uniform mat4 proj;
+
+void main() {
+  vec4 viewPos = view * model * vec4(vertexPosition, 1.0);
+  gl_Position = proj * viewPos;
+}
+"""
+
+const OrbitFragShader = """
+#version 410
+uniform vec4 tint;
+
+layout(location = 0) out vec4 fragColor;
+
+void main() {
+  fragColor = tint;
+}
+"""
+
+proc initUi() =
+  discard existsOrCreateDir("tmp")
+  let builder = newAtlasBuilder(1024, 4)
+  builder.addDir(ThemeDir, ThemePrefix)
+  builder.addFont(ThemeFontPath, "H1", 32.0)
+  builder.addFont(ThemeFontPath, "Default", 18.0)
+  builder.write(UiAtlasPath)
+
+  sk = newSilky(window, UiAtlasPath)
+
+proc compileShaderSources(vertShaderSrc, fragShaderSrc: string): GLuint =
+  var vertShader, fragShader: GLuint
+
+  block shaders:
+    var vertShaderArray = allocCStringArray([vertShaderSrc])
+    var fragShaderArray = allocCStringArray([fragShaderSrc])
+
+    defer:
+      dealloc(vertShaderArray)
+      dealloc(fragShaderArray)
+
+    var isCompiled: GLint
+
+    vertShader = glCreateShader(GL_VERTEX_SHADER)
+    glShaderSource(vertShader, 1, vertShaderArray, nil)
+    glCompileShader(vertShader)
+    glGetShaderiv(vertShader, GL_COMPILE_STATUS, isCompiled.addr)
+    if isCompiled == 0:
+      raise newException(ValueError, "Orbit vertex shader compilation failed")
+
+    fragShader = glCreateShader(GL_FRAGMENT_SHADER)
+    glShaderSource(fragShader, 1, fragShaderArray, nil)
+    glCompileShader(fragShader)
+    glGetShaderiv(fragShader, GL_COMPILE_STATUS, isCompiled.addr)
+    if isCompiled == 0:
+      raise newException(ValueError, "Orbit fragment shader compilation failed")
+
+  result = glCreateProgram()
+  glAttachShader(result, vertShader)
+  glAttachShader(result, fragShader)
+  glLinkProgram(result)
+
+  var isLinked: GLint
+  glGetProgramiv(result, GL_LINK_STATUS, isLinked.addr)
+  if isLinked == 0:
+    raise newException(ValueError, "Orbit shader linking failed")
+
+proc initOrbitPreview() =
+  orbitShader = compileShaderSources(OrbitVertShader, OrbitFragShader)
+  glGenVertexArrays(1, orbitVao.addr)
+  glGenBuffers(1, orbitVbo.addr)
+
+proc gravityForceAt(pos: RVec3): Vec3 =
+  let radiusSq = pos.x * pos.x + pos.y * pos.y + pos.z * pos.z
+  if radiusSq < 1e-9:
+    return vec3(0, 0, 0)
+
+  let surfaceForce = GravityPull.float64
+  let radius = sqrt(radiusSq)
+  let forceScale = -surfaceForce * (PlanetRadius.float64 * PlanetRadius.float64) / (radiusSq * radius)
+  result = (pos * forceScale).toVec3
+
+proc gravityAccelerationAt(pos: RVec3): RVec3 =
+  let radiusSq = pos.x * pos.x + pos.y * pos.y + pos.z * pos.z
+  if radiusSq < 1e-9:
+    return dvec3(0.0, 0.0, 0.0)
+
+  let surfaceAccel = GravityPull.float64 / RocketMass.float64
+  let radius = sqrt(radiusSq)
+  let accelScale = -surfaceAccel * (PlanetRadius.float64 * PlanetRadius.float64) / (radiusSq * radius)
+  result = pos * accelScale
+
+proc updateOrbitPreview() =
+  orbitPoints.setLen(0)
+  if not showOrbitPreview or bodyIsNil(rocketBody):
+    return
+
+  let dt = (1.0 / 60.0).float64 * orbitPreviewStepScale.float64
+  var pos = bi.getPosition(rocketBody)
+  var vel = bi.getLinearVelocity(rocketBody).toRVec3
+
+  orbitPoints.add(pos.toVec3)
+  for _ in 0 ..< orbitPreviewSteps:
+    let radiusSq = pos.x * pos.x + pos.y * pos.y + pos.z * pos.z
+    if radiusSq < 1e-9:
+      break
+
+    let radius = sqrt(radiusSq)
+    if radius <= PlanetRadius.float64:
+      let surfacePos = pos * (PlanetRadius.float64 / radius)
+      orbitPoints.add(surfacePos.toVec3)
+      break
+
+    let accel = gravityAccelerationAt(pos)
+    vel += accel * dt
+    let nextPos = pos + vel * dt
+    let nextRadiusSq = nextPos.x * nextPos.x + nextPos.y * nextPos.y + nextPos.z * nextPos.z
+
+    if nextRadiusSq <= PlanetRadius.float64 * PlanetRadius.float64:
+      let nextRadius = sqrt(max(nextRadiusSq, 1e-9))
+      let surfacePos = nextPos * (PlanetRadius.float64 / nextRadius)
+      orbitPoints.add(surfacePos.toVec3)
+      break
+
+    pos = nextPos
+    orbitPoints.add(pos.toVec3)
+
+  glBindVertexArray(orbitVao)
+  glBindBuffer(GL_ARRAY_BUFFER, orbitVbo)
+  if orbitPoints.len > 0:
+    glBufferData(
+      GL_ARRAY_BUFFER,
+      (orbitPoints.len * sizeof(Vec3)).GLsizeiptr,
+      cast[pointer](unsafeAddr orbitPoints[0]),
+      GL_DYNAMIC_DRAW
+    )
+  glEnableVertexAttribArray(0)
+  glVertexAttribPointer(0, 3, cGL_FLOAT, false, sizeof(Vec3).GLsizei, nil)
+  glBindVertexArray(0)
+
+proc drawOrbitPreview(view, proj: Mat4) =
+  if orbitPoints.len < 2:
+    return
+
+  glUseProgram(orbitShader)
+  let model = mat4()
+  glUniformMatrix4fv(glGetUniformLocation(orbitShader, "model"), 1, false, cast[ptr float32](model.addr))
+  glUniformMatrix4fv(glGetUniformLocation(orbitShader, "view"), 1, false, cast[ptr float32](view.addr))
+  glUniformMatrix4fv(glGetUniformLocation(orbitShader, "proj"), 1, false, cast[ptr float32](proj.addr))
+  glUniform4f(glGetUniformLocation(orbitShader, "tint"), 1.0, 0.8, 0.2, 1.0)
+
+  glBindVertexArray(orbitVao)
+  glDisable(GL_CULL_FACE)
+  glDrawArrays(GL_LINE_STRIP, 0, orbitPoints.len.GLsizei)
+  glBindVertexArray(0)
 
 proc createCubeSphereNode(radius: float32, segments: int = 48): Node =
   ## Builds a cube-sphere (project cube faces to sphere) with given segments per face edge.
@@ -282,7 +456,19 @@ proc createRocket() =
   settings.restitution = 0.0
   rocketBody = bi.createAndAddBody(settings, Activate)
 
+proc resetRocket() =
+  if bodyIsNil(rocketBody):
+    return
+
+  let standTop = 1010.0f + 4.0f
+  let resetPos = dvec3(0.0, (standTop + RocketHalfHeight).float64, 0.0)
+  bi.setPosition(rocketBody, resetPos, Activate)
+  bi.setRotation(rocketBody, quat(0, 0, 0, 1), Activate)
+  bi.setLinearAndAngularVelocity(rocketBody, vec3(0, 0, 0), vec3(0, 0, 0))
+
 proc initOnce() =
+  initUi()
+  initOrbitPreview()
   shader = compileShaderFiles(
     readFile("data/shaders/normal_quad.vert"),
     readFile("data/shaders/normal_quad.frag")
@@ -322,11 +508,9 @@ proc updateCamera(target: Vec3): Mat4 =
 proc applyRocketInput(dt: float32) =
   if bodyIsNil(rocketBody): return
   let pos64 = bi.getPosition(rocketBody)
-  let pos = pos64.toVec3
   let rot = bi.getRotation(rocketBody)
 
-  let dirToCenter = (vec3(0, 0, 0) - pos)
-  let gravity = dirToCenter.normalize() * GravityPull
+  let gravity = gravityForceAt(pos64)
   bi.addForce(rocketBody, gravity)
 
   var local = vec3(0, 0, 0)
@@ -357,10 +541,14 @@ window.onFrame = proc() =
   applyRocketInput(dt)
   physics.update(dt, 1)
   syncVisuals()
+  updateOrbitPreview()
 
   let target = if not bodyIsNil(rocketBody): bi.getPosition(rocketBody).toVec3 else: vec3(0, 0, 0)
   let view = updateCamera(target)
-  proj = perspective(45f, window.size.x.float32 / window.size.y.float32, 0.1f, 6000)
+  let width = max(window.size.x, 1)
+  let height = max(window.size.y, 1)
+  glViewport(0, 0, width.GLsizei, height.GLsizei)
+  proj = perspective(45f, width.float32 / height.float32, 0.1f, 6000)
 
   glClearColor(0.02, 0.02, 0.05, 1)
   glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
@@ -380,6 +568,22 @@ window.onFrame = proc() =
     proj,
     color(1, 1, 1, 1)
   )
+  drawOrbitPreview(view, proj)
+
+  sk.beginUI(window, window.size)
+  subWindow("Planet Controls", showControlWindow):
+    text("Rocket")
+    text(&"Camera distance: {camDistance:0.2f}")
+    checkBox("Show Orbit Preview", showOrbitPreview)
+    text(&"Preview steps: {orbitPreviewSteps}")
+    scrubber("orbitPreviewSteps", orbitPreviewSteps, 32, 2048)
+    text(&"Preview step scale: {orbitPreviewStepScale:0.1f}x")
+    button("Reset Rocket"):
+      resetRocket()
+
+  glDisable(GL_DEPTH_TEST)
+  glDisable(GL_CULL_FACE)
+  sk.endUi()
 
   window.swapBuffers()
 

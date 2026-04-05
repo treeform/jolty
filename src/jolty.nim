@@ -239,6 +239,12 @@ proc getPosition*(bi: BodyInterface, bodyId: BodyID): RVec3 =
   getPositionInternal(bi, bodyId, addr x, addr y, addr z)
   result = dvec3(x, y, z)
 
+proc getLinearVelocity*(bi: BodyInterface, bodyId: BodyID): Vec3 =
+  var x, y, z: float32
+  proc getLinearVelocityInternal(bi: BodyInterface, bodyId: BodyID, x, y, z: ptr float32) {.importc: "GetLinearVelocity", header: "jolt.h".}
+  getLinearVelocityInternal(bi, bodyId, addr x, addr y, addr z)
+  result = vec3(x, y, z)
+
 proc getRotation*(bi: BodyInterface, bodyId: BodyID): Quat =
   var x, y, z, w: float32
   proc getRotationInternal(bi: BodyInterface, bodyId: BodyID, x, y, z, w: ptr float32) {.importc: "GetRotation", header: "jolt.h".}
