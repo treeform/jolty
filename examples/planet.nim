@@ -16,13 +16,18 @@ proc rotateVec(q: Quat, v: Vec3): Vec3 =
   result = v + q.w * t + qv.cross(t)
 
 const
-  PlanetRadius = 1000.0f
+  PlanetRadius = 10000.0f
   RocketHalfHeight = 20.0f
   RocketRadius = 5.0f
+  RocketNoseHalfHeight = 8.0f
+  RocketNoseTipRadius = 0.5f
   RocketMass = 200.0f
   GravityPull = 200.0f
   MainThrust = 2000.0f
   SideThrust = 600.0f
+  StandHalfExtents = vec3(6.0f, 4.0f, 6.0f)
+  StandCenterOffset = 10.0f
+  FarClip = 60000.0f
   ThemeDir = "examples/data"
   ThemeFontPath = ThemeDir / "IBMPlexSans-Regular.ttf"
   UiAtlasPath = "tmp/atlas.png"
@@ -61,7 +66,9 @@ var
   camRot = mat4()
   camCenter = vec3(0, 0, 0)
   camDistance = 250.0f
-  proj = perspective(45f, window.size.x.float32 / window.size.y.float32, 0.1f, 6000)
+  mainThrottle = 0.0f
+  steeringForce = SideThrust
+  proj = perspective(45f, window.size.x.float32 / window.size.y.float32, 0.1f, FarClip)
 
 const OrbitVertShader = """
 #version 410
@@ -405,6 +412,31 @@ proc createTaperedCylinderNode(topRadius, bottomRadius, halfHeight: float32, seg
 proc createCylinderNode(radius, halfHeight: float32, segments: int = 24): Node =
   createTaperedCylinderNode(radius, radius, halfHeight, segments)
 
+proc createRocketNode(): Node =
+  let rocket = Node()
+  rocket.name = "Rocket"
+  rocket.visible = true
+  rocket.pos = vec3(0, 0, 0)
+  rocket.rot = quat(0, 0, 0, 1)
+  rocket.scale = vec3(1, 1, 1)
+
+  let body = createCylinderNode(RocketRadius, RocketHalfHeight)
+  body.name = "RocketBody"
+  for i in 0 ..< body.colors.len:
+    body.colors[i] = rgbx(210, 210, 220, 255)
+
+  # The visual tapered cylinder helper treats `bottomRadius` as the +Y end,
+  # so swap the radii here to put the narrow tip at the top of the rocket.
+  let nose = createTaperedCylinderNode(RocketRadius, RocketNoseTipRadius, RocketNoseHalfHeight)
+  nose.name = "RocketNose"
+  nose.pos = vec3(0, RocketHalfHeight + RocketNoseHalfHeight, 0)
+  for i in 0 ..< nose.colors.len:
+    nose.colors[i] = rgbx(230, 120, 90, 255)
+
+  rocket.nodes.add(body)
+  rocket.nodes.add(nose)
+  rocket
+
 proc createPlanet() =
   planetNode = createCubeSphereNode(PlanetRadius, 48)
   rootNode.nodes.add(planetNode)
@@ -426,10 +458,10 @@ proc createPlanet() =
   )
   planetBody = bi.createAndAddBody(settings, DontActivate)
 
-  # Stand (static box) at y=1010.
-  let standHalf = vec3(6.0f, 4.0f, 6.0f)
+  # Stand (static box) slightly above the surface.
+  let standHalf = StandHalfExtents
   standNode = createBoxNode(standHalf, rgbx(140, 140, 160, 255))
-  standNode.pos = vec3(0, 1010.0f, 0)
+  standNode.pos = vec3(0, PlanetRadius + StandCenterOffset, 0)
   rootNode.nodes.add(standNode)
 
   let standShape = newBoxShape(standHalf)
@@ -445,14 +477,33 @@ proc createPlanet() =
   standBody = bi.createAndAddBody(standSettings, DontActivate)
 
 proc createRocket() =
-  rocketNode = createCylinderNode(RocketRadius, RocketHalfHeight)
+  rocketNode = createRocketNode()
   # Place on stand top.
-  let standTop = 1010.0f + 4.0f
+  let standTop = PlanetRadius + StandCenterOffset + StandHalfExtents.y
   rocketNode.pos = vec3(0, standTop + RocketHalfHeight, 0)
   rootNode.nodes.add(rocketNode)
 
-  let shape = newCylinderShape(RocketHalfHeight, RocketRadius)
+  let compoundSettings = newMutableCompoundShapeSettings()
+  if compoundSettings == nil: return
+
+  let bodyShape = newCylinderShape(RocketHalfHeight, RocketRadius)
+  let noseShape = newTaperedCylinderShape(RocketNoseHalfHeight, RocketNoseTipRadius, RocketRadius)
+  if shapeIsNil(bodyShape) or shapeIsNil(noseShape):
+    destroyMutableCompoundShapeSettings(compoundSettings)
+    return
+
+  compoundAddShape(compoundSettings, vec3(0, 0, 0), quat(0, 0, 0, 1), bodyShape)
+  compoundAddShape(
+    compoundSettings,
+    vec3(0, RocketHalfHeight + RocketNoseHalfHeight, 0),
+    quat(0, 0, 0, 1),
+    noseShape
+  )
+
+  let shape = compoundCreateShape(compoundSettings)
+  destroyMutableCompoundShapeSettings(compoundSettings)
   if shapeIsNil(shape): return
+
   let settings = newBodyCreationSettings(
     shape,
     rocketNode.pos,
@@ -475,10 +526,10 @@ proc resetRocket() =
 
   let standPos =
     if bodyIsNil(standBody):
-      dvec3(0.0, 1010.0, 0.0)
+      dvec3(0.0, (PlanetRadius + StandCenterOffset).float64, 0.0)
     else:
       bi.getPosition(standBody)
-  let resetPos = standPos + dvec3(0.0, (4.0f + RocketHalfHeight).float64, 0.0)
+  let resetPos = standPos + dvec3(0.0, (StandHalfExtents.y + RocketHalfHeight).float64, 0.0)
   bi.setPosition(rocketBody, resetPos, Activate)
   bi.setRotation(rocketBody, quat(0, 0, 0, 1), Activate)
   bi.setLinearAndAngularVelocity(rocketBody, vec3(0, 0, 0), vec3(0, 0, 0))
@@ -487,6 +538,19 @@ proc shiftBody(bodyId: BodyID, delta: RVec3, activation = DontActivate) =
   if bodyIsNil(bodyId):
     return
   bi.setPosition(bodyId, bi.getPosition(bodyId) - delta, activation)
+
+proc applyForcePair(bodyId: BodyID, pos: RVec3, rot: Quat, localForce: Vec3, armLength: float32) =
+  if localForce.length < 1e-6:
+    return
+
+  let worldForce = rotateVec(rot, localForce)
+  let armOffset = rotateVec(rot, vec3(0, armLength, 0)).toRVec3
+  let topPoint = pos + armOffset
+  let bottomPoint = pos - armOffset
+
+  # Apply equal and opposite forces so translation cancels while torque doubles.
+  bi.addForceAtPosition(bodyId, worldForce, bottomPoint)
+  bi.addForceAtPosition(bodyId, -worldForce, topPoint)
 
 proc resetOriginToRocket() =
   if bodyIsNil(rocketBody):
@@ -551,17 +615,16 @@ proc applyRocketInput(dt: float32) =
   let gravity = gravityForceAt(pos64)
   bi.addForce(rocketBody, gravity)
 
-  var local = vec3(0, 0, 0)
-  if window.buttonDown[KeyF]: local.y += MainThrust
-  if window.buttonDown[KeyW]: local.z -= SideThrust
-  if window.buttonDown[KeyS]: local.z += SideThrust
-  if window.buttonDown[KeyA]: local.x -= SideThrust
-  if window.buttonDown[KeyD]: local.x += SideThrust
+  let thrustForce = rotateVec(rot, vec3(0, mainThrottle * MainThrust, 0))
+  if thrustForce.length > 1e-6:
+    bi.addForce(rocketBody, thrustForce)
 
-  if local.length > 0.001f:
-    let worldForce = rotateVec(rot, local)
-    let contact = pos64 + rotateVec(rot, vec3(0, -RocketHalfHeight * 0.8f, 0)).toRVec3
-    bi.addForceAtPosition(rocketBody, worldForce, contact)
+  var steeringLocal = vec3(0, 0, 0)
+  if window.buttonDown[KeyW]: steeringLocal.z -= steeringForce
+  if window.buttonDown[KeyS]: steeringLocal.z += steeringForce
+  if window.buttonDown[KeyA]: steeringLocal.x -= steeringForce
+  if window.buttonDown[KeyD]: steeringLocal.x += steeringForce
+  applyForcePair(rocketBody, pos64, rot, steeringLocal, RocketHalfHeight + RocketNoseHalfHeight)
 
 proc syncVisuals() =
   if not bodyIsNil(planetBody):
@@ -589,7 +652,7 @@ window.onFrame = proc() =
   let width = max(window.size.x, 1)
   let height = max(window.size.y, 1)
   glViewport(0, 0, width.GLsizei, height.GLsizei)
-  proj = perspective(45f, width.float32 / height.float32, 0.1f, 6000)
+  proj = perspective(45f, width.float32 / height.float32, 0.1f, FarClip)
 
   glClearColor(0.02, 0.02, 0.05, 1)
   glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
@@ -616,6 +679,10 @@ window.onFrame = proc() =
     text("Rocket")
     text(&"Camera distance: {camDistance:0.2f}")
     text(&"Origin offset: ({originOffset.x:0.1f}, {originOffset.y:0.1f}, {originOffset.z:0.1f})")
+    text(&"Main throttle: {mainThrottle:0.2f}x")
+    scrubber("mainThrottle", mainThrottle, 0.0f, 2.0f)
+    text(&"Steering force: {steeringForce:0.1f}")
+    scrubber("steeringForce", steeringForce, 0.0f, SideThrust * 4.0f)
     checkBox("Show Orbit Preview", showOrbitPreview)
     text(&"Preview steps: {orbitPreviewSteps}")
     scrubber("orbitPreviewSteps", orbitPreviewSteps, 32, 2048)

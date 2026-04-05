@@ -238,7 +238,7 @@ extern "C" JPH::Shape* newCapsuleShape(float half_height, float radius)
 
 extern "C" JPH::Shape* newTaperedCapsuleShape(float half_height, float top_radius, float bottom_radius)
 {
-    JPH::TaperedCapsuleShapeSettings settings(top_radius, bottom_radius, half_height);
+    JPH::TaperedCapsuleShapeSettings settings(half_height, top_radius, bottom_radius);
     JPH::Shape::ShapeResult result = settings.Create();
     if (result.HasError())
         return nullptr;
@@ -249,7 +249,7 @@ extern "C" JPH::Shape* newTaperedCapsuleShape(float half_height, float top_radiu
 
 extern "C" JPH::Shape* newTaperedCylinderShape(float half_height, float top_radius, float bottom_radius)
 {
-    JPH::TaperedCylinderShapeSettings settings(top_radius, bottom_radius, half_height);
+    JPH::TaperedCylinderShapeSettings settings(half_height, top_radius, bottom_radius);
     JPH::Shape::ShapeResult result = settings.Create();
     if (result.HasError())
         return nullptr;
