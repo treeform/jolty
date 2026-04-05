@@ -37,7 +37,7 @@ const
   ThemePrefix = ThemeDir.replace("\\", "/") & "/"
 
 var window = newWindow(
-  "Jolt Cube Planet",
+  "Jolt Staging Rocket",
   ivec2(1200, 900),
   msaa=msaa8x
 )
@@ -839,7 +839,7 @@ window.onFrame = proc() =
   drawOrbitPreview(view, proj)
 
   sk.beginUI(window, window.size)
-  subWindow("Planet Controls", showControlWindow):
+  subWindow("Staging Rocket Controls", showControlWindow):
     text("Rocket")
     text(&"Camera distance: {camDistance:0.2f}")
     text(&"Origin offset: ({originOffset.x:0.1f}, {originOffset.y:0.1f}, {originOffset.z:0.1f})")
