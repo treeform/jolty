@@ -26,6 +26,7 @@ extern "C" {
     void ApplyForce(JPH::BodyInterface* bi, JPH::BodyID* id, float fx, float fy, float fz);
     void ApplyForceAtPosition(JPH::BodyInterface* bi, JPH::BodyID* id, float fx, float fy, float fz, double px, double py, double pz);
     void Update(MyPhysicsSystem* sys, float dt, int num_sub_steps);
+    void OptimizeBroadPhase(MyPhysicsSystem* sys);
     void Destroy(MyPhysicsSystem* sys);
     void SetGravity(MyPhysicsSystem* sys, float x, float y, float z);
     JPH::Shape* newBoxShape(float x, float y, float z);

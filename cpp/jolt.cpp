@@ -196,6 +196,11 @@ extern "C" void Update(MyPhysicsSystem* sys, float dt, int num_sub_steps)
     sys->physics->Update(dt, num_sub_steps, sys->temp_allocator, sys->job_system);
 }
 
+extern "C" void OptimizeBroadPhase(MyPhysicsSystem* sys)
+{
+    sys->physics->OptimizeBroadPhase();
+}
+
 extern "C" void Destroy(MyPhysicsSystem* sys)
 {
     delete sys->physics;

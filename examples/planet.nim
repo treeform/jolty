@@ -57,6 +57,7 @@ var
   rocketBody: BodyID
   standBody: BodyID
   loaded = false
+  originOffset = dvec3(0.0, 0.0, 0.0)
   camRot = mat4()
   camCenter = vec3(0, 0, 0)
   camDistance = 250.0f
@@ -139,25 +140,35 @@ proc initOrbitPreview() =
   glGenVertexArrays(1, orbitVao.addr)
   glGenBuffers(1, orbitVbo.addr)
 
+proc syncVisuals()
+
+proc planetCenter(): RVec3 =
+  if bodyIsNil(planetBody):
+    dvec3(0.0, 0.0, 0.0)
+  else:
+    bi.getPosition(planetBody)
+
 proc gravityForceAt(pos: RVec3): Vec3 =
-  let radiusSq = pos.x * pos.x + pos.y * pos.y + pos.z * pos.z
+  let rel = pos - planetCenter()
+  let radiusSq = rel.x * rel.x + rel.y * rel.y + rel.z * rel.z
   if radiusSq < 1e-9:
     return vec3(0, 0, 0)
 
   let surfaceForce = GravityPull.float64
   let radius = sqrt(radiusSq)
   let forceScale = -surfaceForce * (PlanetRadius.float64 * PlanetRadius.float64) / (radiusSq * radius)
-  result = (pos * forceScale).toVec3
+  result = (rel * forceScale).toVec3
 
 proc gravityAccelerationAt(pos: RVec3): RVec3 =
-  let radiusSq = pos.x * pos.x + pos.y * pos.y + pos.z * pos.z
+  let rel = pos - planetCenter()
+  let radiusSq = rel.x * rel.x + rel.y * rel.y + rel.z * rel.z
   if radiusSq < 1e-9:
     return dvec3(0.0, 0.0, 0.0)
 
   let surfaceAccel = GravityPull.float64 / RocketMass.float64
   let radius = sqrt(radiusSq)
   let accelScale = -surfaceAccel * (PlanetRadius.float64 * PlanetRadius.float64) / (radiusSq * radius)
-  result = pos * accelScale
+  result = rel * accelScale
 
 proc updateOrbitPreview() =
   orbitPoints.setLen(0)
@@ -170,24 +181,26 @@ proc updateOrbitPreview() =
 
   orbitPoints.add(pos.toVec3)
   for _ in 0 ..< orbitPreviewSteps:
-    let radiusSq = pos.x * pos.x + pos.y * pos.y + pos.z * pos.z
+    let rel = pos - planetCenter()
+    let radiusSq = rel.x * rel.x + rel.y * rel.y + rel.z * rel.z
     if radiusSq < 1e-9:
       break
 
     let radius = sqrt(radiusSq)
     if radius <= PlanetRadius.float64:
-      let surfacePos = pos * (PlanetRadius.float64 / radius)
+      let surfacePos = planetCenter() + rel * (PlanetRadius.float64 / radius)
       orbitPoints.add(surfacePos.toVec3)
       break
 
     let accel = gravityAccelerationAt(pos)
     vel += accel * dt
     let nextPos = pos + vel * dt
-    let nextRadiusSq = nextPos.x * nextPos.x + nextPos.y * nextPos.y + nextPos.z * nextPos.z
+    let nextRel = nextPos - planetCenter()
+    let nextRadiusSq = nextRel.x * nextRel.x + nextRel.y * nextRel.y + nextRel.z * nextRel.z
 
     if nextRadiusSq <= PlanetRadius.float64 * PlanetRadius.float64:
       let nextRadius = sqrt(max(nextRadiusSq, 1e-9))
-      let surfacePos = nextPos * (PlanetRadius.float64 / nextRadius)
+      let surfacePos = planetCenter() + nextRel * (PlanetRadius.float64 / nextRadius)
       orbitPoints.add(surfacePos.toVec3)
       break
 
@@ -460,11 +473,36 @@ proc resetRocket() =
   if bodyIsNil(rocketBody):
     return
 
-  let standTop = 1010.0f + 4.0f
-  let resetPos = dvec3(0.0, (standTop + RocketHalfHeight).float64, 0.0)
+  let standPos =
+    if bodyIsNil(standBody):
+      dvec3(0.0, 1010.0, 0.0)
+    else:
+      bi.getPosition(standBody)
+  let resetPos = standPos + dvec3(0.0, (4.0f + RocketHalfHeight).float64, 0.0)
   bi.setPosition(rocketBody, resetPos, Activate)
   bi.setRotation(rocketBody, quat(0, 0, 0, 1), Activate)
   bi.setLinearAndAngularVelocity(rocketBody, vec3(0, 0, 0), vec3(0, 0, 0))
+
+proc shiftBody(bodyId: BodyID, delta: RVec3, activation = DontActivate) =
+  if bodyIsNil(bodyId):
+    return
+  bi.setPosition(bodyId, bi.getPosition(bodyId) - delta, activation)
+
+proc resetOriginToRocket() =
+  if bodyIsNil(rocketBody):
+    return
+
+  let delta = bi.getPosition(rocketBody)
+  if delta.length < 1e-9:
+    return
+
+  originOffset += delta
+  shiftBody(planetBody, delta, DontActivate)
+  shiftBody(standBody, delta, DontActivate)
+  shiftBody(rocketBody, delta, Activate)
+  physics.optimizeBroadPhase()
+  syncVisuals()
+  updateOrbitPreview()
 
 proc initOnce() =
   initUi()
@@ -532,6 +570,9 @@ proc syncVisuals() =
   if not bodyIsNil(rocketBody):
     rocketNode.pos = bi.getPosition(rocketBody).toVec3
     rocketNode.rot = bi.getRotation(rocketBody)
+  if not bodyIsNil(standBody):
+    standNode.pos = bi.getPosition(standBody).toVec3
+    standNode.rot = bi.getRotation(standBody)
 
 window.onFrame = proc() =
   if not loaded:
@@ -574,12 +615,15 @@ window.onFrame = proc() =
   subWindow("Planet Controls", showControlWindow):
     text("Rocket")
     text(&"Camera distance: {camDistance:0.2f}")
+    text(&"Origin offset: ({originOffset.x:0.1f}, {originOffset.y:0.1f}, {originOffset.z:0.1f})")
     checkBox("Show Orbit Preview", showOrbitPreview)
     text(&"Preview steps: {orbitPreviewSteps}")
     scrubber("orbitPreviewSteps", orbitPreviewSteps, 32, 2048)
     text(&"Preview step scale: {orbitPreviewStepScale:0.1f}x")
     button("Reset Rocket"):
       resetRocket()
+    button("Reset Origin To Rocket"):
+      resetOriginToRocket()
 
   glDisable(GL_DEPTH_TEST)
   glDisable(GL_CULL_FACE)

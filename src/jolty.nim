@@ -252,6 +252,7 @@ proc getRotation*(bi: BodyInterface, bodyId: BodyID): Quat =
   result = quat(x, y, z, w)
 
 proc update*(physics: PhysicsSystem, dt: float, numSubSteps: int) {.importc: "Update", header: "jolt.h".}
+proc optimizeBroadPhase*(physics: PhysicsSystem) {.importc: "OptimizeBroadPhase", header: "jolt.h".}
 proc destroy*(physics: PhysicsSystem) {.importc: "Destroy", header: "jolt.h".}
 
 proc newBoxShape*(size: Vec3): BoxShape =
