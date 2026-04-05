@@ -4,6 +4,7 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/CompoundShape.h>
 #include <Jolt/Physics/Collision/Shape/MutableCompoundShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 
@@ -19,7 +20,11 @@ extern "C" {
     void DestroyBody(JPH::BodyInterface* bi, JPH::BodyID* id);
     void GetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, double* x, double* y, double* z);
     void GetLinearVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z);
+    void GetAngularVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z);
     void GetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z, float* w);
+    void GetShapeCenterOfMass(JPH::Shape* shape, float* x, float* y, float* z);
+    void GetCompoundSubShapePosition(JPH::Shape* shape, int index, float* x, float* y, float* z);
+    void GetCompoundSubShapePositionCOM(JPH::Shape* shape, int index, float* x, float* y, float* z);
     void SetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, double x, double y, double z, int activation);
     void SetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float x, float y, float z, float w, int activation);
     void SetLinearAndAngularVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float lx, float ly, float lz, float ax, float ay, float az);

@@ -21,8 +21,11 @@ const
   RocketRadius = 5.0f
   RocketNoseHalfHeight = 8.0f
   RocketNoseTipRadius = 0.5f
-  RocketMass = 200.0f
+  RocketBodyMass = 150.0f
+  RocketNoseMass = 50.0f
+  RocketMass = RocketBodyMass + RocketNoseMass
   GravityPull = 200.0f
+  GravitySurfaceAccel = GravityPull / RocketMass
   MainThrust = 2000.0f
   SideThrust = 600.0f
   StandHalfExtents = vec3(6.0f, 4.0f, 6.0f)
@@ -53,16 +56,28 @@ var
   orbitPreviewSteps = 720
   orbitPreviewStepScale = 20.0f
   rootNode: Node
+  combinedRocketNode: Node
   planetNode: Node
   rocketNode: Node
+  upperStageNode: Node
+  lowerStageNode: Node
   standNode: Node
   physics: PhysicsSystem
   bi: BodyInterface
   planetBody: BodyID
   rocketBody: BodyID
+  lowerStageBody: BodyID
   standBody: BodyID
+  staged = false
   loaded = false
   originOffset = dvec3(0.0, 0.0, 0.0)
+  lowerStageVisualOffset = vec3(0, 0, 0)
+  upperStageVisualOffset = vec3(0, 0, 0)
+  combinedRocketComLocal = vec3(0, 0, 0)
+  lowerStageOriginOffset = vec3(0, 0, 0)
+  upperStageOriginOffset = vec3(0, 0, 0)
+  lowerStageComOffset = vec3(0, 0, 0)
+  upperStageComOffset = vec3(0, 0, 0)
   camRot = mat4()
   camCenter = vec3(0, 0, 0)
   camDistance = 250.0f
@@ -155,13 +170,13 @@ proc planetCenter(): RVec3 =
   else:
     bi.getPosition(planetBody)
 
-proc gravityForceAt(pos: RVec3): Vec3 =
+proc gravityForceAt(pos: RVec3, mass: float32): Vec3 =
   let rel = pos - planetCenter()
   let radiusSq = rel.x * rel.x + rel.y * rel.y + rel.z * rel.z
   if radiusSq < 1e-9:
     return vec3(0, 0, 0)
 
-  let surfaceForce = GravityPull.float64
+  let surfaceForce = GravitySurfaceAccel.float64 * mass.float64
   let radius = sqrt(radiusSq)
   let forceScale = -surfaceForce * (PlanetRadius.float64 * PlanetRadius.float64) / (radiusSq * radius)
   result = (rel * forceScale).toVec3
@@ -172,7 +187,7 @@ proc gravityAccelerationAt(pos: RVec3): RVec3 =
   if radiusSq < 1e-9:
     return dvec3(0.0, 0.0, 0.0)
 
-  let surfaceAccel = GravityPull.float64 / RocketMass.float64
+  let surfaceAccel = GravitySurfaceAccel.float64
   let radius = sqrt(radiusSq)
   let accelScale = -surfaceAccel * (PlanetRadius.float64 * PlanetRadius.float64) / (radiusSq * radius)
   result = rel * accelScale
@@ -437,6 +452,41 @@ proc createRocketNode(): Node =
   rocket.nodes.add(nose)
   rocket
 
+proc createUpperStageNode(): Node =
+  let wrapper = Node()
+  wrapper.name = "UpperStage"
+  wrapper.visible = true
+  wrapper.pos = vec3(0, 0, 0)
+  wrapper.rot = quat(0, 0, 0, 1)
+  wrapper.scale = vec3(1, 1, 1)
+
+  let mesh = createTaperedCylinderNode(RocketRadius, RocketNoseTipRadius, RocketNoseHalfHeight)
+  mesh.name = "UpperStageMesh"
+  wrapper.nodes.add(mesh)
+  wrapper
+
+proc createLowerStageNode(): Node =
+  let wrapper = Node()
+  wrapper.name = "LowerStage"
+  wrapper.visible = true
+  wrapper.pos = vec3(0, 0, 0)
+  wrapper.rot = quat(0, 0, 0, 1)
+  wrapper.scale = vec3(1, 1, 1)
+
+  let mesh = createCylinderNode(RocketRadius, RocketHalfHeight)
+  mesh.name = "LowerStageMesh"
+  for i in 0 ..< mesh.colors.len:
+    mesh.colors[i] = rgbx(210, 210, 220, 255)
+  wrapper.nodes.add(mesh)
+  wrapper
+
+proc bodyPositionWithLocalOffset(basePos: RVec3, rot: Quat, localOffset: Vec3): RVec3 =
+  basePos + rotateVec(rot, localOffset).toRVec3
+
+proc bodyVelocityWithLocalOffset(baseVelocity, angularVelocity: Vec3, rot: Quat, localOffset: Vec3): Vec3 =
+  let offsetWorld = rotateVec(rot, localOffset)
+  baseVelocity + angularVelocity.cross(offsetWorld)
+
 proc createPlanet() =
   planetNode = createCubeSphereNode(PlanetRadius, 48)
   rootNode.nodes.add(planetNode)
@@ -477,11 +527,14 @@ proc createPlanet() =
   standBody = bi.createAndAddBody(standSettings, DontActivate)
 
 proc createRocket() =
-  rocketNode = createRocketNode()
+  if combinedRocketNode == nil:
+    combinedRocketNode = createRocketNode()
+    rootNode.nodes.add(combinedRocketNode)
+  rocketNode = combinedRocketNode
   # Place on stand top.
   let standTop = PlanetRadius + StandCenterOffset + StandHalfExtents.y
   rocketNode.pos = vec3(0, standTop + RocketHalfHeight, 0)
-  rootNode.nodes.add(rocketNode)
+  rocketNode.visible = true
 
   let compoundSettings = newMutableCompoundShapeSettings()
   if compoundSettings == nil: return
@@ -492,10 +545,12 @@ proc createRocket() =
     destroyMutableCompoundShapeSettings(compoundSettings)
     return
 
+  let noseLocalPos = vec3(0, RocketHalfHeight + RocketNoseHalfHeight, 0)
+
   compoundAddShape(compoundSettings, vec3(0, 0, 0), quat(0, 0, 0, 1), bodyShape)
   compoundAddShape(
     compoundSettings,
-    vec3(0, RocketHalfHeight + RocketNoseHalfHeight, 0),
+    noseLocalPos,
     quat(0, 0, 0, 1),
     noseShape
   )
@@ -503,6 +558,19 @@ proc createRocket() =
   let shape = compoundCreateShape(compoundSettings)
   destroyMutableCompoundShapeSettings(compoundSettings)
   if shapeIsNil(shape): return
+
+  combinedRocketComLocal = shape.getShapeCenterOfMass()
+  let lowerSubShapeOrigin = shape.getCompoundSubShapePosition(0)
+  let upperSubShapeOrigin = shape.getCompoundSubShapePosition(1)
+  lowerStageOriginOffset = lowerSubShapeOrigin
+  upperStageOriginOffset = upperSubShapeOrigin
+  lowerStageComOffset = shape.getCompoundSubShapePositionCOM(0)
+  upperStageComOffset = shape.getCompoundSubShapePositionCOM(1)
+  lowerStageVisualOffset = vec3(0, 0, 0)
+  upperStageVisualOffset = vec3(0, 0, 0)
+  if combinedRocketNode != nil and combinedRocketNode.nodes.len >= 2:
+    combinedRocketNode.nodes[0].pos = lowerSubShapeOrigin
+    combinedRocketNode.nodes[1].pos = upperSubShapeOrigin
 
   let settings = newBodyCreationSettings(
     shape,
@@ -521,6 +589,28 @@ proc createRocket() =
   rocketBody = bi.createAndAddBody(settings, Activate)
 
 proc resetRocket() =
+  if staged:
+    if not bodyIsNil(rocketBody):
+      bi.removeBody(rocketBody)
+      bi.destroyBody(rocketBody)
+    if not bodyIsNil(lowerStageBody):
+      bi.removeBody(lowerStageBody)
+      bi.destroyBody(lowerStageBody)
+    lowerStageBody = nil
+    staged = false
+    if upperStageNode != nil:
+      upperStageNode.visible = false
+    if lowerStageNode != nil:
+      lowerStageNode.visible = false
+    if combinedRocketNode != nil:
+      combinedRocketNode.visible = true
+      rocketNode = combinedRocketNode
+    createRocket()
+    physics.optimizeBroadPhase()
+    syncVisuals()
+    updateOrbitPreview()
+    return
+
   if bodyIsNil(rocketBody):
     return
 
@@ -533,6 +623,65 @@ proc resetRocket() =
   bi.setPosition(rocketBody, resetPos, Activate)
   bi.setRotation(rocketBody, quat(0, 0, 0, 1), Activate)
   bi.setLinearAndAngularVelocity(rocketBody, vec3(0, 0, 0), vec3(0, 0, 0))
+
+proc stageRocket() =
+  if bodyIsNil(rocketBody) or staged:
+    return
+
+  let combinedPos = bi.getPosition(rocketBody)
+  let combinedRot = bi.getRotation(rocketBody)
+  let combinedLinearVelocity = bi.getLinearVelocity(rocketBody)
+  let combinedAngularVelocity = bi.getAngularVelocity(rocketBody)
+
+  bi.removeBody(rocketBody)
+  bi.destroyBody(rocketBody)
+  combinedRocketNode.visible = false
+
+  let lowerShape = newCylinderShape(RocketHalfHeight, RocketRadius)
+  let upperShape = newTaperedCylinderShape(RocketNoseHalfHeight, RocketNoseTipRadius, RocketRadius)
+  if shapeIsNil(lowerShape) or shapeIsNil(upperShape):
+    return
+
+  # Jolt reports two different offsets for child shapes:
+  # use the subshape origin for spawned body positions, but use the subshape COM
+  # offset for the w x r velocity term. Using COM for both looks plausible, but is wrong.
+  let lowerPos = bodyPositionWithLocalOffset(combinedPos, combinedRot, lowerStageOriginOffset)
+  let upperPos = bodyPositionWithLocalOffset(combinedPos, combinedRot, upperStageOriginOffset)
+  let lowerVel = bodyVelocityWithLocalOffset(combinedLinearVelocity, combinedAngularVelocity, combinedRot, lowerStageComOffset)
+  let upperVel = bodyVelocityWithLocalOffset(combinedLinearVelocity, combinedAngularVelocity, combinedRot, upperStageComOffset)
+
+  let lowerSettings = newBodyCreationSettings(lowerShape, lowerPos, combinedRot, Dynamic, AllLayers)
+  lowerSettings.mass = RocketBodyMass
+  lowerSettings.friction = 1.0
+  lowerSettings.restitution = 0.0
+  lowerSettings.linearDamping = 0.0
+  lowerSettings.angularDamping = 0.0
+  lowerStageBody = bi.createAndAddBody(lowerSettings, Activate)
+  bi.setLinearAndAngularVelocity(lowerStageBody, lowerVel, combinedAngularVelocity)
+
+  let upperSettings = newBodyCreationSettings(upperShape, upperPos, combinedRot, Dynamic, AllLayers)
+  upperSettings.mass = RocketNoseMass
+  upperSettings.friction = 1.0
+  upperSettings.restitution = 0.0
+  upperSettings.linearDamping = 0.0
+  upperSettings.angularDamping = 0.0
+  rocketBody = bi.createAndAddBody(upperSettings, Activate)
+  bi.setLinearAndAngularVelocity(rocketBody, upperVel, combinedAngularVelocity)
+
+  if upperStageNode == nil:
+    upperStageNode = createUpperStageNode()
+    rootNode.nodes.add(upperStageNode)
+  if lowerStageNode == nil:
+    lowerStageNode = createLowerStageNode()
+    rootNode.nodes.add(lowerStageNode)
+
+  upperStageNode.visible = true
+  lowerStageNode.visible = true
+  rocketNode = upperStageNode
+  staged = true
+  physics.optimizeBroadPhase()
+  syncVisuals()
+  updateOrbitPreview()
 
 proc shiftBody(bodyId: BodyID, delta: RVec3, activation = DontActivate) =
   if bodyIsNil(bodyId):
@@ -552,6 +701,11 @@ proc applyForcePair(bodyId: BodyID, pos: RVec3, rot: Quat, localForce: Vec3, arm
   bi.addForceAtPosition(bodyId, worldForce, bottomPoint)
   bi.addForceAtPosition(bodyId, -worldForce, topPoint)
 
+proc applyBodyGravity(bodyId: BodyID, mass: float32) =
+  if bodyIsNil(bodyId):
+    return
+  bi.addForce(bodyId, gravityForceAt(bi.getPosition(bodyId), mass))
+
 proc resetOriginToRocket() =
   if bodyIsNil(rocketBody):
     return
@@ -564,6 +718,7 @@ proc resetOriginToRocket() =
   shiftBody(planetBody, delta, DontActivate)
   shiftBody(standBody, delta, DontActivate)
   shiftBody(rocketBody, delta, Activate)
+  shiftBody(lowerStageBody, delta, DontActivate)
   physics.optimizeBroadPhase()
   syncVisuals()
   updateOrbitPreview()
@@ -609,11 +764,17 @@ proc updateCamera(target: Vec3): Mat4 =
 
 proc applyRocketInput(dt: float32) =
   if bodyIsNil(rocketBody): return
+
+  let controlledMass =
+    if staged:
+      RocketNoseMass
+    else:
+      RocketMass
+  applyBodyGravity(rocketBody, controlledMass)
+  applyBodyGravity(lowerStageBody, RocketBodyMass)
+
   let pos64 = bi.getPosition(rocketBody)
   let rot = bi.getRotation(rocketBody)
-
-  let gravity = gravityForceAt(pos64)
-  bi.addForce(rocketBody, gravity)
 
   let thrustForce = rotateVec(rot, vec3(0, mainThrottle * MainThrust, 0))
   if thrustForce.length > 1e-6:
@@ -636,6 +797,9 @@ proc syncVisuals() =
   if not bodyIsNil(standBody):
     standNode.pos = bi.getPosition(standBody).toVec3
     standNode.rot = bi.getRotation(standBody)
+  if staged and not bodyIsNil(lowerStageBody) and lowerStageNode != nil:
+    lowerStageNode.pos = bi.getPosition(lowerStageBody).toVec3
+    lowerStageNode.rot = bi.getRotation(lowerStageBody)
 
 window.onFrame = proc() =
   if not loaded:
@@ -689,6 +853,8 @@ window.onFrame = proc() =
     text(&"Preview step scale: {orbitPreviewStepScale:0.1f}x")
     button("Reset Rocket"):
       resetRocket()
+    button("Stage"):
+      stageRocket()
     button("Reset Origin To Rocket"):
       resetOriginToRocket()
 

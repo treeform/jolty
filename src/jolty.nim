@@ -198,6 +198,24 @@ proc toRVec3*(value: Vec3): RVec3 =
 proc toVec3*(value: RVec3): Vec3 =
   vec3(value.x.float32, value.y.float32, value.z.float32)
 
+proc isNil*(shape: Shape): bool =
+  cast[pointer](shape) == nil
+
+proc isNil*(settings: MutableCompoundShapeSettings): bool =
+  cast[pointer](settings) == nil
+
+proc isNil*(physics: PhysicsSystem): bool =
+  cast[pointer](physics) == nil
+
+proc isNil*(bodyInterface: BodyInterface): bool =
+  cast[pointer](bodyInterface) == nil
+
+proc isNil*(bodyId: BodyID): bool =
+  cast[pointer](bodyId) == nil
+
+proc isNil*(settings: BodyCreationSettings): bool =
+  cast[pointer](settings) == nil
+
 proc newPhysicsSystem*(maxBodies: int, maxPairs: int, maxConstraints: int): PhysicsSystem {.importc: "newPhysicsSystem", header: "jolt.h".}
 proc bodyInterface*(physics: PhysicsSystem): BodyInterface {.importc: "bodyInterface", header: "jolt.h".}
 proc createAndAddBody*(bi: BodyInterface, settings: BodyCreationSettings, activation: EActivation): BodyID {.importc: "createAndAddBody", header: "jolt.h".}
@@ -245,11 +263,35 @@ proc getLinearVelocity*(bi: BodyInterface, bodyId: BodyID): Vec3 =
   getLinearVelocityInternal(bi, bodyId, addr x, addr y, addr z)
   result = vec3(x, y, z)
 
+proc getAngularVelocity*(bi: BodyInterface, bodyId: BodyID): Vec3 =
+  var x, y, z: float32
+  proc getAngularVelocityInternal(bi: BodyInterface, bodyId: BodyID, x, y, z: ptr float32) {.importc: "GetAngularVelocity", header: "jolt.h".}
+  getAngularVelocityInternal(bi, bodyId, addr x, addr y, addr z)
+  result = vec3(x, y, z)
+
 proc getRotation*(bi: BodyInterface, bodyId: BodyID): Quat =
   var x, y, z, w: float32
   proc getRotationInternal(bi: BodyInterface, bodyId: BodyID, x, y, z, w: ptr float32) {.importc: "GetRotation", header: "jolt.h".}
   getRotationInternal(bi, bodyId, addr x, addr y, addr z, addr w)
   result = quat(x, y, z, w)
+
+proc getShapeCenterOfMass*(shape: Shape): Vec3 =
+  var x, y, z: float32
+  proc getShapeCenterOfMassInternal(shape: Shape, x, y, z: ptr float32) {.importc: "GetShapeCenterOfMass", header: "jolt.h".}
+  getShapeCenterOfMassInternal(shape, addr x, addr y, addr z)
+  result = vec3(x, y, z)
+
+proc getCompoundSubShapePosition*(shape: Shape, index: int): Vec3 =
+  var x, y, z: float32
+  proc getCompoundSubShapePositionInternal(shape: Shape, index: int, x, y, z: ptr float32) {.importc: "GetCompoundSubShapePosition", header: "jolt.h".}
+  getCompoundSubShapePositionInternal(shape, index, addr x, addr y, addr z)
+  result = vec3(x, y, z)
+
+proc getCompoundSubShapePositionCOM*(shape: Shape, index: int): Vec3 =
+  var x, y, z: float32
+  proc getCompoundSubShapePositionCOMInternal(shape: Shape, index: int, x, y, z: ptr float32) {.importc: "GetCompoundSubShapePositionCOM", header: "jolt.h".}
+  getCompoundSubShapePositionCOMInternal(shape, index, addr x, addr y, addr z)
+  result = vec3(x, y, z)
 
 proc update*(physics: PhysicsSystem, dt: float, numSubSteps: int) {.importc: "Update", header: "jolt.h".}
 proc optimizeBroadPhase*(physics: PhysicsSystem) {.importc: "OptimizeBroadPhase", header: "jolt.h".}

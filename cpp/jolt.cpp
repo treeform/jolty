@@ -153,6 +153,14 @@ extern "C" void GetLinearVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float
     *z = velocity.GetZ();
 }
 
+extern "C" void GetAngularVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z)
+{
+    JPH::Vec3 velocity = bi->GetAngularVelocity(*id);
+    *x = velocity.GetX();
+    *y = velocity.GetY();
+    *z = velocity.GetZ();
+}
+
 extern "C" void GetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z, float* w)
 {
     JPH::Quat q = bi->GetRotation(*id);
@@ -160,6 +168,37 @@ extern "C" void GetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, f
     *y = q.GetY();
     *z = q.GetZ();
     *w = q.GetW();
+}
+
+extern "C" void GetShapeCenterOfMass(JPH::Shape* shape, float* x, float* y, float* z)
+{
+    JPH::Vec3 com = shape->GetCenterOfMass();
+    *x = com.GetX();
+    *y = com.GetY();
+    *z = com.GetZ();
+}
+
+extern "C" void GetCompoundSubShapePosition(JPH::Shape* shape, int index, float* x, float* y, float* z)
+{
+    auto *compound = static_cast<JPH::CompoundShape *>(shape);
+    const auto &subshape = compound->GetSubShape((JPH::uint)index);
+    JPH::Vec3 pos =
+        subshape.GetPositionCOM()
+        + compound->GetCenterOfMass()
+        - subshape.GetRotation() * subshape.mShape->GetCenterOfMass();
+    *x = pos.GetX();
+    *y = pos.GetY();
+    *z = pos.GetZ();
+}
+
+extern "C" void GetCompoundSubShapePositionCOM(JPH::Shape* shape, int index, float* x, float* y, float* z)
+{
+    auto *compound = static_cast<JPH::CompoundShape *>(shape);
+    const auto &subshape = compound->GetSubShape((JPH::uint)index);
+    JPH::Vec3 pos = subshape.GetPositionCOM();
+    *x = pos.GetX();
+    *y = pos.GetY();
+    *z = pos.GetZ();
 }
 
 extern "C" void SetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, double x, double y, double z, int activation)
