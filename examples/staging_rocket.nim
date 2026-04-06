@@ -10,6 +10,15 @@ randomize()
 template shapeIsNil(s: Shape): bool = cast[pointer](s) == nil
 template bodyIsNil(b: BodyID): bool = cast[pointer](b) == nil
 
+type
+  OrbitalObject = object
+    name: string
+    node: Node
+    body: BodyID
+    mass: float32
+    resetOffset: Vec3
+    resetVelocity: Vec3
+
 proc rotateVec(q: Quat, v: Vec3): Vec3 =
   let qv = vec3(q.x, q.y, q.z)
   let t = 2.0f * qv.cross(v)
@@ -28,6 +37,9 @@ const
   GravitySurfaceAccel = GravityPull / RocketMass
   MainThrust = 2000.0f
   SideThrust = 600.0f
+  OrbitalTargetRadius = 8.0f
+  OrbitalTargetMass = 80.0f
+  OrbitalTargetAltitude = 600.0f
   StandHalfExtents = vec3(6.0f, 4.0f, 6.0f)
   StandCenterOffset = 10.0f
   FarClip = 60000.0f
@@ -68,6 +80,7 @@ var
   rocketBody: BodyID
   lowerStageBody: BodyID
   standBody: BodyID
+  orbitalObjects: seq[OrbitalObject]
   staged = false
   loaded = false
   originOffset = dvec3(0.0, 0.0, 0.0)
@@ -191,6 +204,10 @@ proc gravityAccelerationAt(pos: RVec3): RVec3 =
   let radius = sqrt(radiusSq)
   let accelScale = -surfaceAccel * (PlanetRadius.float64 * PlanetRadius.float64) / (radiusSq * radius)
   result = rel * accelScale
+
+proc circularOrbitSpeed(radius: float64): float32 =
+  let mu = GravitySurfaceAccel.float64 * PlanetRadius.float64 * PlanetRadius.float64
+  sqrt(mu / radius).float32
 
 proc updateOrbitPreview() =
   orbitPoints.setLen(0)
@@ -427,6 +444,13 @@ proc createTaperedCylinderNode(topRadius, bottomRadius, halfHeight: float32, seg
 proc createCylinderNode(radius, halfHeight: float32, segments: int = 24): Node =
   createTaperedCylinderNode(radius, radius, halfHeight, segments)
 
+proc createOrbitalTargetNode(radius: float32): Node =
+  let node = createCubeSphereNode(radius, 10)
+  node.name = "OrbitalTarget"
+  for i in 0 ..< node.colors.len:
+    node.colors[i] = rgbx(255, 210, 90, 255)
+  node
+
 proc createRocketNode(): Node =
   let rocket = Node()
   rocket.name = "Rocket"
@@ -526,6 +550,67 @@ proc createPlanet() =
   standSettings.restitution = 0.0
   standBody = bi.createAndAddBody(standSettings, DontActivate)
 
+proc addOrbitalObject(name: string, radius, mass, altitude: float32, tint: ColorRGBX) =
+  let node = createOrbitalTargetNode(radius)
+  node.name = name
+  for i in 0 ..< node.colors.len:
+    node.colors[i] = tint
+  rootNode.nodes.add(node)
+
+  let shape = newSphereShape(radius)
+  if shapeIsNil(shape):
+    return
+
+  let orbitRadius = PlanetRadius + altitude
+  let resetOffset = vec3(0, orbitRadius, 0)
+  let startPos = planetCenter().toVec3 + resetOffset
+  let startVelocity = vec3(circularOrbitSpeed(orbitRadius.float64), 0, 0)
+
+  let settings = newBodyCreationSettings(
+    shape,
+    startPos,
+    quat(0, 0, 0, 1),
+    Dynamic,
+    AllLayers
+  )
+  settings.mass = mass
+  settings.friction = 0.2
+  settings.restitution = 0.0
+  settings.linearDamping = 0.0
+  settings.angularDamping = 0.0
+
+  let body = bi.createAndAddBody(settings, Activate)
+  if bodyIsNil(body):
+    return
+  bi.setLinearAndAngularVelocity(body, startVelocity, vec3(0, 0, 0))
+  orbitalObjects.add(OrbitalObject(
+    name: name,
+    node: node,
+    body: body,
+    mass: mass,
+    resetOffset: resetOffset,
+    resetVelocity: startVelocity
+  ))
+
+proc createOrbitalObjects() =
+  orbitalObjects.setLen(0)
+  addOrbitalObject(
+    "OrbitalTarget",
+    OrbitalTargetRadius,
+    OrbitalTargetMass,
+    OrbitalTargetAltitude,
+    rgbx(255, 210, 90, 255)
+  )
+
+proc resetOrbitalObjects() =
+  let planetPos = planetCenter()
+  for orbitalObject in orbitalObjects:
+    if bodyIsNil(orbitalObject.body):
+      continue
+    bi.setPosition(orbitalObject.body, planetPos + orbitalObject.resetOffset.toRVec3, Activate)
+    bi.setRotation(orbitalObject.body, quat(0, 0, 0, 1), Activate)
+    bi.setLinearAndAngularVelocity(orbitalObject.body, orbitalObject.resetVelocity, vec3(0, 0, 0))
+
 proc createRocket() =
   if combinedRocketNode == nil:
     combinedRocketNode = createRocketNode()
@@ -606,12 +691,14 @@ proc resetRocket() =
       combinedRocketNode.visible = true
       rocketNode = combinedRocketNode
     createRocket()
+    resetOrbitalObjects()
     physics.optimizeBroadPhase()
     syncVisuals()
     updateOrbitPreview()
     return
 
   if bodyIsNil(rocketBody):
+    resetOrbitalObjects()
     return
 
   let standPos =
@@ -623,6 +710,7 @@ proc resetRocket() =
   bi.setPosition(rocketBody, resetPos, Activate)
   bi.setRotation(rocketBody, quat(0, 0, 0, 1), Activate)
   bi.setLinearAndAngularVelocity(rocketBody, vec3(0, 0, 0), vec3(0, 0, 0))
+  resetOrbitalObjects()
 
 proc stageRocket() =
   if bodyIsNil(rocketBody) or staged:
@@ -719,6 +807,8 @@ proc resetOriginToRocket() =
   shiftBody(standBody, delta, DontActivate)
   shiftBody(rocketBody, delta, Activate)
   shiftBody(lowerStageBody, delta, DontActivate)
+  for orbitalObject in orbitalObjects:
+    shiftBody(orbitalObject.body, delta, DontActivate)
   physics.optimizeBroadPhase()
   syncVisuals()
   updateOrbitPreview()
@@ -747,6 +837,7 @@ proc initOnce() =
 
   createPlanet()
   createRocket()
+  createOrbitalObjects()
   loaded = true
 
 proc cameraMatrix(): Mat4 =
@@ -772,6 +863,8 @@ proc applyRocketInput(dt: float32) =
       RocketMass
   applyBodyGravity(rocketBody, controlledMass)
   applyBodyGravity(lowerStageBody, RocketBodyMass)
+  for orbitalObject in orbitalObjects:
+    applyBodyGravity(orbitalObject.body, orbitalObject.mass)
 
   let pos64 = bi.getPosition(rocketBody)
   let rot = bi.getRotation(rocketBody)
@@ -800,6 +893,10 @@ proc syncVisuals() =
   if staged and not bodyIsNil(lowerStageBody) and lowerStageNode != nil:
     lowerStageNode.pos = bi.getPosition(lowerStageBody).toVec3
     lowerStageNode.rot = bi.getRotation(lowerStageBody)
+  for orbitalObject in orbitalObjects:
+    if not bodyIsNil(orbitalObject.body) and orbitalObject.node != nil:
+      orbitalObject.node.pos = bi.getPosition(orbitalObject.body).toVec3
+      orbitalObject.node.rot = bi.getRotation(orbitalObject.body)
 
 window.onFrame = proc() =
   if not loaded:
@@ -844,6 +941,8 @@ window.onFrame = proc() =
     text(&"Camera distance: {camDistance:0.2f}")
     text(&"Origin offset: ({originOffset.x:0.1f}, {originOffset.y:0.1f}, {originOffset.z:0.1f})")
     text(&"Main throttle: {mainThrottle:0.2f}x")
+    text(&"Target orbit altitude: {OrbitalTargetAltitude:0.1f}")
+    text(&"Target orbit speed: {circularOrbitSpeed((PlanetRadius + OrbitalTargetAltitude).float64):0.2f}")
     scrubber("mainThrottle", mainThrottle, 0.0f, 2.0f)
     text(&"Steering force: {steeringForce:0.1f}")
     scrubber("steeringForce", steeringForce, 0.0f, SideThrust * 4.0f)
@@ -851,7 +950,7 @@ window.onFrame = proc() =
     text(&"Preview steps: {orbitPreviewSteps}")
     scrubber("orbitPreviewSteps", orbitPreviewSteps, 32, 2048)
     text(&"Preview step scale: {orbitPreviewStepScale:0.1f}x")
-    button("Reset Rocket"):
+    button("Reset Simulation"):
       resetRocket()
     button("Stage"):
       stageRocket()
