@@ -517,6 +517,30 @@ extern "C" JoltFloat3 joltQuatGetEulerAngles(float x, float y, float z, float w)
     return {angles.GetX(), angles.GetY(), angles.GetZ()};
 }
 
+extern "C" JoltMat44 joltMat44Inverse(JoltMat44* m) {
+    JPH::Mat44 jm = toJPHMat(*m);
+    return fromJPHMat(jm.Inversed());
+}
+
+extern "C" JoltFloat3 joltVec3Cross(float ax, float ay, float az, float bx, float by, float bz) {
+    JPH::Vec3 result = JPH::Vec3(ax, ay, az).Cross(JPH::Vec3(bx, by, bz));
+    return {result.GetX(), result.GetY(), result.GetZ()};
+}
+
+extern "C" JoltQuat joltQuatSlerp(float ax, float ay, float az, float aw,
+                                   float bx, float by, float bz, float bw, float t) {
+    JPH::Quat result = JPH::Quat(ax, ay, az, aw).SLERP(JPH::Quat(bx, by, bz, bw), t);
+    return {result.GetX(), result.GetY(), result.GetZ(), result.GetW()};
+}
+
+extern "C" JoltQuat joltQuatFromTo(float fromX, float fromY, float fromZ,
+                                    float toX, float toY, float toZ) {
+    JPH::Quat result = JPH::Quat::sFromTo(
+        JPH::Vec3(fromX, fromY, fromZ).Normalized(),
+        JPH::Vec3(toX, toY, toZ).Normalized());
+    return {result.GetX(), result.GetY(), result.GetZ(), result.GetW()};
+}
+
 extern "C" JoltFloat3 joltVec3Normalize(float x, float y, float z) {
     JPH::Vec3 v = JPH::Vec3(x, y, z).Normalized();
     return {v.GetX(), v.GetY(), v.GetZ()};

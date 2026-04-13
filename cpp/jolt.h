@@ -44,6 +44,12 @@ extern "C" {
                                float targetX, float targetY, float targetZ,
                                float upX, float upY, float upZ);
     JoltFloat3 joltQuatGetEulerAngles(float x, float y, float z, float w);
+    JoltMat44 joltMat44Inverse(JoltMat44* m);
+    JoltFloat3 joltVec3Cross(float ax, float ay, float az, float bx, float by, float bz);
+    JoltQuat joltQuatSlerp(float ax, float ay, float az, float aw,
+                            float bx, float by, float bz, float bw, float t);
+    JoltQuat joltQuatFromTo(float fromX, float fromY, float fromZ,
+                             float toX, float toY, float toZ);
     JoltFloat3 joltVec3Normalize(float x, float y, float z);
     JoltQuat joltQuatIdentity();
     JoltQuat joltQuatRotation(float ax, float ay, float az, float angle);
