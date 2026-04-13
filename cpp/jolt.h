@@ -24,6 +24,7 @@ extern "C" {
     void GetLinearVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z);
     void GetAngularVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z);
     void GetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z, float* w);
+    void GetPointInWorld(JPH::BodyInterface* bi, JPH::BodyID* id, float lx, float ly, float lz, double* x, double* y, double* z);
     float GetBodyMass(MyPhysicsSystem* sys, JPH::BodyID* id);
     void GetShapeCenterOfMass(JPH::Shape* shape, float* x, float* y, float* z);
     void GetCompoundSubShapePosition(JPH::Shape* shape, int index, float* x, float* y, float* z);

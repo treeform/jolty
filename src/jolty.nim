@@ -198,6 +198,14 @@ proc toRVec3*(value: Vec3): RVec3 =
 proc toVec3*(value: RVec3): Vec3 =
   vec3(value.x.float32, value.y.float32, value.z.float32)
 
+proc toJoltQuat(rot: Quat): Quat =
+  ## Adapt a vmath quaternion to Jolt's rotation convention.
+  quat(rot.x, rot.y, rot.z, rot.w)
+
+proc fromJoltQuat(rot: Quat): Quat =
+  ## Adapt a Jolt quaternion back to vmath's rotation convention.
+  quat(rot.x, rot.y, rot.z, rot.w)
+
 proc isNil*(shape: Shape): bool =
   cast[pointer](shape) == nil
 
@@ -234,7 +242,16 @@ proc setPosition*(bi: BodyInterface, bodyId: BodyID, pos: Vec3, activation: EAct
 
 proc setRotation*(bi: BodyInterface, bodyId: BodyID, rot: Quat, activation: EActivation = Activate) =
   proc setRotationInternal(bi: BodyInterface, bodyId: BodyID, x, y, z, w: float32, activation: int) {.importc: "SetRotation", header: "jolt.h".}
-  setRotationInternal(bi, bodyId, rot.x, rot.y, rot.z, rot.w, activation.int)
+  let joltRot = rot.toJoltQuat
+  setRotationInternal(
+    bi,
+    bodyId,
+    joltRot.x,
+    joltRot.y,
+    joltRot.z,
+    joltRot.w,
+    activation.int
+  )
 
 proc setLinearAndAngularVelocity*(bi: BodyInterface, bodyId: BodyID, linear, angular: Vec3) =
   proc setLinearAndAngularVelocityInternal(bi: BodyInterface, bodyId: BodyID, lx, ly, lz, ax, ay, az: float32) {.importc: "SetLinearAndAngularVelocity", header: "jolt.h".}
@@ -273,7 +290,27 @@ proc getRotation*(bi: BodyInterface, bodyId: BodyID): Quat =
   var x, y, z, w: float32
   proc getRotationInternal(bi: BodyInterface, bodyId: BodyID, x, y, z, w: ptr float32) {.importc: "GetRotation", header: "jolt.h".}
   getRotationInternal(bi, bodyId, addr x, addr y, addr z, addr w)
-  result = quat(x, y, z, w)
+  result = quat(x, y, z, w).fromJoltQuat
+
+proc getPointInWorld*(bi: BodyInterface, bodyId: BodyID, localPoint: Vec3): RVec3 =
+  var x, y, z: float64
+  proc getPointInWorldInternal(
+    bi: BodyInterface,
+    bodyId: BodyID,
+    lx, ly, lz: float32,
+    x, y, z: ptr float64
+  ) {.importc: "GetPointInWorld", header: "jolt.h".}
+  getPointInWorldInternal(
+    bi,
+    bodyId,
+    localPoint.x,
+    localPoint.y,
+    localPoint.z,
+    addr x,
+    addr y,
+    addr z
+  )
+  result = dvec3(x, y, z)
 
 proc getBodyMass*(physics: PhysicsSystem, bodyId: BodyID): float32 =
   proc getBodyMassInternal(physics: PhysicsSystem, bodyId: BodyID): float32 {.importc: "GetBodyMass", header: "jolt.h".}
@@ -332,7 +369,18 @@ proc newMeshShape*(vertices: ptr float32, vertexCount: int, indices: ptr uint32,
 proc newMutableCompoundShapeSettings*(): MutableCompoundShapeSettings {.importc: "newMutableCompoundShapeSettings", header: "jolt.h".}
 proc compoundAddShape*(settings: MutableCompoundShapeSettings, pos: Vec3, rot: Quat, shape: Shape) =
   proc compoundAddShapeInternal(settings: MutableCompoundShapeSettings, px, py, pz, qx, qy, qz, qw: float32, shape: Shape) {.importc: "compoundAddShape", header: "jolt.h".}
-  compoundAddShapeInternal(settings, pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, rot.w, shape)
+  let joltRot = rot.toJoltQuat
+  compoundAddShapeInternal(
+    settings,
+    pos.x,
+    pos.y,
+    pos.z,
+    joltRot.x,
+    joltRot.y,
+    joltRot.z,
+    joltRot.w,
+    shape
+  )
 proc compoundCreateShape*(settings: MutableCompoundShapeSettings): Shape {.importc: "compoundCreateShape", header: "jolt.h".}
 proc destroyMutableCompoundShapeSettings*(settings: MutableCompoundShapeSettings) {.importc: "destroyMutableCompoundShapeSettings", header: "jolt.h".}
 proc newHeightFieldShape*(samples: ptr float32, sampleCount: int, offset, scale: Vec3): HeightFieldShape =
@@ -341,7 +389,19 @@ proc newHeightFieldShape*(samples: ptr float32, sampleCount: int, offset, scale:
 
 proc newBodyCreationSettings*(shape: Shape, position: RVec3, rotation: Quat, motionType: int, layer: int): BodyCreationSettings =
   proc newBodyCreationSettingsInternal(shape: Shape, px, py, pz: float64, rx, ry, rz, rw: float32, motionType, layer: int): BodyCreationSettings {.importc: "newBodyCreationSettings", header: "jolt.h".}
-  newBodyCreationSettingsInternal(shape, position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w, motionType, layer)
+  let joltRot = rotation.toJoltQuat
+  newBodyCreationSettingsInternal(
+    shape,
+    position.x,
+    position.y,
+    position.z,
+    joltRot.x,
+    joltRot.y,
+    joltRot.z,
+    joltRot.w,
+    motionType,
+    layer
+  )
 
 proc newBodyCreationSettings*(shape: Shape, position: Vec3, rotation: Quat, motionType: int, layer: int): BodyCreationSettings =
   newBodyCreationSettings(shape, position.toRVec3, rotation, motionType, layer)

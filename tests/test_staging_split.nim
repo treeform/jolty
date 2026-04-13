@@ -31,7 +31,140 @@ proc checkClose(actual, expected: Vec3, eps = VelEps.float32) =
   checkClose(actual.y, expected.y, eps)
   checkClose(actual.z, expected.z, eps)
 
+proc checkClose(actual, expected: Quat, eps = VelEps.float32) =
+  let
+    direct =
+      abs(actual.x - expected.x) <= eps and
+      abs(actual.y - expected.y) <= eps and
+      abs(actual.z - expected.z) <= eps and
+      abs(actual.w - expected.w) <= eps
+    negated =
+      abs(actual.x + expected.x) <= eps and
+      abs(actual.y + expected.y) <= eps and
+      abs(actual.z + expected.z) <= eps and
+      abs(actual.w + expected.w) <= eps
+  check direct or negated
+
 suite "staging split":
+  test "body rotation roundtrips through Jolt for multiple quaternions":
+    let physics = newPhysicsSystem(
+      maxBodies = 64,
+      maxPairs = 64,
+      maxConstraints = 64
+    )
+    physics.setGravity(vec3(0, 0, 0))
+    let bi = physics.bodyInterface
+
+    let boxShape = newBoxShape(vec3(1, 2, 3))
+    check not boxShape.isNil
+
+    let spawnPos = dvec3(12.0, 34.0, 56.0)
+    let rotationCases = [
+      quat(0, 0, 0, 1),
+      quatRotateX(PI.float32 / 2),
+      quatRotateY(PI.float32 / 2),
+      quatRotateZ(PI.float32 / 3),
+      fromAxisAngle(normalize(vec3(1, 2, 3)), PI.float32 / 5)
+    ]
+
+    for i, spawnRot in rotationCases:
+      let settings = newBodyCreationSettings(
+        boxShape,
+        spawnPos,
+        spawnRot,
+        Dynamic,
+        TestLayer
+      )
+      settings.mass = 1.0
+      settings.linearDamping = 0.0
+      settings.angularDamping = 0.0
+
+      let body = bi.createAndAddBody(settings, Activate)
+      check not body.isNil
+      checkClose(bi.getRotation(body), spawnRot)
+
+      let updatedRot = rotationCases[(i + 1) mod rotationCases.len]
+      bi.setRotation(body, updatedRot, Activate)
+      checkClose(bi.getRotation(body), updatedRot)
+
+      bi.removeBody(body)
+      bi.destroyBody(body)
+
+    physics.destroy()
+
+  test "body rotation matches vmath rotated world points":
+    let physics = newPhysicsSystem(
+      maxBodies = 64,
+      maxPairs = 64,
+      maxConstraints = 64
+    )
+    physics.setGravity(vec3(0, 0, 0))
+    let bi = physics.bodyInterface
+
+    let boxShape = newBoxShape(vec3(1, 2, 3))
+    check not boxShape.isNil
+
+    let spawnPos = dvec3(10.0, 20.0, 30.0)
+    let localPoint = vec3(0.25, 1.5, -0.75)
+    let rotationCases = [
+      quat(0, 0, 0, 1),
+      quatRotateX(PI.float32 / 2),
+      quatRotateY(PI.float32 / 2),
+      quatRotateZ(PI.float32 / 3),
+      fromAxisAngle(normalize(vec3(1, -2, 3)), PI.float32 / 5)
+    ]
+
+    for rot in rotationCases:
+      let settings = newBodyCreationSettings(
+        boxShape,
+        spawnPos,
+        rot,
+        Dynamic,
+        TestLayer
+      )
+      settings.mass = 1.0
+      settings.linearDamping = 0.0
+      settings.angularDamping = 0.0
+
+      let body = bi.createAndAddBody(settings, Activate)
+      check not body.isNil
+
+      let expectedWorld = spawnPos + (rot * localPoint).toRVec3
+      checkClose(bi.getPointInWorld(body, localPoint), expectedWorld)
+
+      bi.removeBody(body)
+      bi.destroyBody(body)
+
+    physics.destroy()
+
+  test "compound subshape origin survives rotated local quaternions":
+    let physics = newPhysicsSystem(
+      maxBodies = 64,
+      maxPairs = 64,
+      maxConstraints = 64
+    )
+    let coneShape = newTaperedCylinderShape(TestConeHalfHeight, TestConeTipRadius, TestCylinderRadius)
+    check not coneShape.isNil
+
+    let localPos = vec3(3, 7, -11)
+    let rotationCases = [
+      quat(0, 0, 0, 1),
+      quatRotateX(PI.float32 / 2),
+      quatRotateY(PI.float32 / 2),
+      quatRotateZ(PI.float32 / 2),
+      fromAxisAngle(normalize(vec3(2, -1, 4)), PI.float32 / 7)
+    ]
+
+    for localRot in rotationCases:
+      let settings = newMutableCompoundShapeSettings()
+      compoundAddShape(settings, localPos, localRot, coneShape)
+      let compoundShape = compoundCreateShape(settings)
+      destroyMutableCompoundShapeSettings(settings)
+      check not compoundShape.isNil
+      checkClose(compoundShape.getCompoundSubShapePosition(0), localPos)
+
+    physics.destroy()
+
   test "compound split preserves placement in zero gravity":
     let physics = newPhysicsSystem(
       maxBodies = 128,

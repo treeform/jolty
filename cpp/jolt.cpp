@@ -172,6 +172,17 @@ extern "C" void GetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, f
     *w = q.GetW();
 }
 
+extern "C" void GetPointInWorld(JPH::BodyInterface* bi, JPH::BodyID* id, float lx, float ly, float lz, double* x, double* y, double* z)
+{
+    JPH::RVec3 pos = bi->GetPosition(*id);
+    JPH::Quat rot = bi->GetRotation(*id);
+    JPH::Vec3 local(lx, ly, lz);
+    JPH::RVec3 world = pos + JPH::RVec3(rot * local);
+    *x = world.GetX();
+    *y = world.GetY();
+    *z = world.GetZ();
+}
+
 extern "C" float GetBodyMass(MyPhysicsSystem* sys, JPH::BodyID* id)
 {
     JPH::BodyLockRead lock(sys->physics->GetBodyLockInterfaceNoLock(), *id);
