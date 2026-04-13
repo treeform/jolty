@@ -153,6 +153,38 @@ const
 
 import vmath
 
+# Math bridge types
+type
+  JoltFloat3* {.importc: "JoltFloat3", header: "jolt.h", bycopy.} = object
+    x*, y*, z*: float32
+  JoltFloat4* {.importc: "JoltFloat4", header: "jolt.h", bycopy.} = object
+    x*, y*, z*, w*: float32
+  JoltQuat* {.importc: "JoltQuat", header: "jolt.h", bycopy.} = object
+    x*, y*, z*, w*: float32
+  JoltMat44* {.importc: "JoltMat44", header: "jolt.h", bycopy.} = object
+    m*: array[16, float32]
+
+# Math bridge procs
+proc joltMat44Identity*(): JoltMat44 {.importc, header: "jolt.h".}
+proc joltMat44FromMemory*(m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15: float32): JoltMat44 {.importc, header: "jolt.h".}
+proc joltMat44Scale*(sx, sy, sz: float32): JoltMat44 {.importc, header: "jolt.h".}
+proc joltMat44Translation*(tx, ty, tz: float32): JoltMat44 {.importc, header: "jolt.h".}
+proc joltMat44RotationX*(angle: float32): JoltMat44 {.importc, header: "jolt.h".}
+proc joltMat44RotationY*(angle: float32): JoltMat44 {.importc, header: "jolt.h".}
+proc joltMat44RotationZ*(angle: float32): JoltMat44 {.importc, header: "jolt.h".}
+proc joltMat44Multiply*(a, b: ptr JoltMat44): JoltMat44 {.importc, header: "jolt.h".}
+proc joltMat44MultiplyVec3*(m: ptr JoltMat44; x, y, z: float32): JoltFloat3 {.importc, header: "jolt.h".}
+proc joltMat44MultiplyVec4*(m: ptr JoltMat44; x, y, z, w: float32): JoltFloat4 {.importc, header: "jolt.h".}
+proc joltMat44GetRotationSafe*(m: ptr JoltMat44): JoltMat44 {.importc, header: "jolt.h".}
+proc joltMat44GetQuaternion*(m: ptr JoltMat44): JoltQuat {.importc, header: "jolt.h".}
+proc joltMat44FromQuat*(x, y, z, w: float32): JoltMat44 {.importc, header: "jolt.h".}
+proc joltMat44Get*(m: ptr JoltMat44; row, col: int32): float32 {.importc, header: "jolt.h".}
+proc joltVec3Normalize*(x, y, z: float32): JoltFloat3 {.importc, header: "jolt.h".}
+proc joltQuatIdentity*(): JoltQuat {.importc, header: "jolt.h".}
+proc joltQuatRotation*(ax, ay, az, angle: float32): JoltQuat {.importc, header: "jolt.h".}
+proc joltQuatMultiply*(ax, ay, az, aw, bx, by, bz, bw: float32): JoltQuat {.importc, header: "jolt.h".}
+proc joltQuatRotateVec3*(qx, qy, qz, qw, vx, vy, vz: float32): JoltFloat3 {.importc, header: "jolt.h".}
+
 const Static* = 0
 const Kinematic* = 1
 const Dynamic* = 2

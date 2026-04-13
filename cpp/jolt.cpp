@@ -23,8 +23,31 @@
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Geometry/IndexedTriangle.h>
 
+#include <Jolt/Math/Mat44.h>
 #include <iostream>
 #include "jolt.h"
+
+// Math bridge helpers
+static JPH::Mat44 toJPHMat(const JoltMat44& m) {
+    return JPH::Mat44(
+        JPH::Vec4(m.m[0], m.m[1], m.m[2], m.m[3]),
+        JPH::Vec4(m.m[4], m.m[5], m.m[6], m.m[7]),
+        JPH::Vec4(m.m[8], m.m[9], m.m[10], m.m[11]),
+        JPH::Vec4(m.m[12], m.m[13], m.m[14], m.m[15])
+    );
+}
+
+static JoltMat44 fromJPHMat(const JPH::Mat44& m) {
+    JoltMat44 result;
+    for (int c = 0; c < 4; c++) {
+        JPH::Vec4 col = m.GetColumn4(c);
+        result.m[c*4+0] = col.GetX();
+        result.m[c*4+1] = col.GetY();
+        result.m[c*4+2] = col.GetZ();
+        result.m[c*4+3] = col.GetW();
+    }
+    return result;
+}
 
 // ------------------------------------------------------------
 // Minimal "everything collides with everything" layer plumbing
@@ -398,4 +421,110 @@ extern "C" JPH::Shape* newHeightFieldShape(const float* samples, int sample_coun
 extern "C" JPH::BodyCreationSettings* newBodyCreationSettings(JPH::Shape* shape, double px, double py, double pz, float rx, float ry, float rz, float rw, int motion_type, int layer)
 {
     return new JPH::BodyCreationSettings(shape, JPH::RVec3(px, py, pz), JPH::Quat(rx, ry, rz, rw), (JPH::EMotionType)motion_type, (JPH::ObjectLayer)layer);
+}
+
+// ------------------------------------------------------------
+// Math bridge functions
+// ------------------------------------------------------------
+
+extern "C" JoltMat44 joltMat44Identity() {
+    return fromJPHMat(JPH::Mat44::sIdentity());
+}
+
+extern "C" JoltMat44 joltMat44FromMemory(
+    float m0, float m1, float m2, float m3,
+    float m4, float m5, float m6, float m7,
+    float m8, float m9, float m10, float m11,
+    float m12, float m13, float m14, float m15)
+{
+    JoltMat44 result = {{m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15}};
+    return result;
+}
+
+extern "C" JoltMat44 joltMat44Scale(float sx, float sy, float sz) {
+    return fromJPHMat(JPH::Mat44::sScale(JPH::Vec3(sx, sy, sz)));
+}
+
+extern "C" JoltMat44 joltMat44Translation(float tx, float ty, float tz) {
+    return fromJPHMat(JPH::Mat44::sTranslation(JPH::Vec3(tx, ty, tz)));
+}
+
+extern "C" JoltMat44 joltMat44RotationX(float angle) {
+    return fromJPHMat(JPH::Mat44::sRotationX(angle));
+}
+
+extern "C" JoltMat44 joltMat44RotationY(float angle) {
+    return fromJPHMat(JPH::Mat44::sRotationY(angle));
+}
+
+extern "C" JoltMat44 joltMat44RotationZ(float angle) {
+    return fromJPHMat(JPH::Mat44::sRotationZ(angle));
+}
+
+extern "C" JoltMat44 joltMat44Multiply(JoltMat44* a, JoltMat44* b) {
+    JPH::Mat44 ja = toJPHMat(*a);
+    JPH::Mat44 jb = toJPHMat(*b);
+    return fromJPHMat(ja * jb);
+}
+
+extern "C" JoltFloat3 joltMat44MultiplyVec3(JoltMat44* m, float x, float y, float z) {
+    JPH::Mat44 jm = toJPHMat(*m);
+    JPH::Vec3 result = jm * JPH::Vec3(x, y, z);
+    return {result.GetX(), result.GetY(), result.GetZ()};
+}
+
+extern "C" JoltFloat4 joltMat44MultiplyVec4(JoltMat44* m, float x, float y, float z, float w) {
+    JPH::Mat44 jm = toJPHMat(*m);
+    JPH::Vec4 result = jm * JPH::Vec4(x, y, z, w);
+    return {result.GetX(), result.GetY(), result.GetZ(), result.GetW()};
+}
+
+extern "C" JoltMat44 joltMat44GetRotationSafe(JoltMat44* m) {
+    JPH::Mat44 jm = toJPHMat(*m);
+    return fromJPHMat(jm.GetRotation());
+}
+
+extern "C" JoltQuat joltMat44GetQuaternion(JoltMat44* m) {
+    JPH::Mat44 jm = toJPHMat(*m);
+    JPH::Quat q = jm.GetQuaternion();
+    return {q.GetX(), q.GetY(), q.GetZ(), q.GetW()};
+}
+
+extern "C" JoltMat44 joltMat44FromQuat(float x, float y, float z, float w) {
+    return fromJPHMat(JPH::Mat44::sRotation(JPH::Quat(x, y, z, w)));
+}
+
+extern "C" float joltMat44Get(JoltMat44* m, int row, int col) {
+    JPH::Mat44 jm = toJPHMat(*m);
+    return jm(row, col);
+}
+
+extern "C" JoltFloat3 joltVec3Normalize(float x, float y, float z) {
+    JPH::Vec3 v = JPH::Vec3(x, y, z).Normalized();
+    return {v.GetX(), v.GetY(), v.GetZ()};
+}
+
+extern "C" JoltQuat joltQuatIdentity() {
+    return {0.0f, 0.0f, 0.0f, 1.0f};
+}
+
+extern "C" JoltQuat joltQuatRotation(float ax, float ay, float az, float angle) {
+    JPH::Quat q = JPH::Quat::sRotation(JPH::Vec3(ax, ay, az), angle);
+    return {q.GetX(), q.GetY(), q.GetZ(), q.GetW()};
+}
+
+extern "C" JoltQuat joltQuatMultiply(float ax, float ay, float az, float aw,
+                                      float bx, float by, float bz, float bw) {
+    JPH::Quat qa(ax, ay, az, aw);
+    JPH::Quat qb(bx, by, bz, bw);
+    JPH::Quat result = qa * qb;
+    return {result.GetX(), result.GetY(), result.GetZ(), result.GetW()};
+}
+
+extern "C" JoltFloat3 joltQuatRotateVec3(float qx, float qy, float qz, float qw,
+                                          float vx, float vy, float vz) {
+    JPH::Quat q(qx, qy, qz, qw);
+    JPH::Vec3 v(vx, vy, vz);
+    JPH::Vec3 result = q * v;
+    return {result.GetX(), result.GetY(), result.GetZ()};
 }

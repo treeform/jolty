@@ -14,7 +14,38 @@ struct MyPhysicsSystem;
 struct NimVec3 { double x, y, z; };
 struct NimQuat { float x, y, z, w; };
 
+// Math bridge types
+struct JoltFloat3 { float x, y, z; };
+struct JoltFloat4 { float x, y, z, w; };
+struct JoltQuat { float x, y, z, w; };
+struct JoltMat44 { float m[16]; };
+
 extern "C" {
+    // Math bridge functions
+    JoltMat44 joltMat44Identity();
+    JoltMat44 joltMat44FromMemory(float m0, float m1, float m2, float m3,
+                                   float m4, float m5, float m6, float m7,
+                                   float m8, float m9, float m10, float m11,
+                                   float m12, float m13, float m14, float m15);
+    JoltMat44 joltMat44Scale(float sx, float sy, float sz);
+    JoltMat44 joltMat44Translation(float tx, float ty, float tz);
+    JoltMat44 joltMat44RotationX(float angle);
+    JoltMat44 joltMat44RotationY(float angle);
+    JoltMat44 joltMat44RotationZ(float angle);
+    JoltMat44 joltMat44Multiply(JoltMat44* a, JoltMat44* b);
+    JoltFloat3 joltMat44MultiplyVec3(JoltMat44* m, float x, float y, float z);
+    JoltFloat4 joltMat44MultiplyVec4(JoltMat44* m, float x, float y, float z, float w);
+    JoltMat44 joltMat44GetRotationSafe(JoltMat44* m);
+    JoltQuat joltMat44GetQuaternion(JoltMat44* m);
+    JoltMat44 joltMat44FromQuat(float x, float y, float z, float w);
+    float joltMat44Get(JoltMat44* m, int row, int col);
+    JoltFloat3 joltVec3Normalize(float x, float y, float z);
+    JoltQuat joltQuatIdentity();
+    JoltQuat joltQuatRotation(float ax, float ay, float az, float angle);
+    JoltQuat joltQuatMultiply(float ax, float ay, float az, float aw,
+                               float bx, float by, float bz, float bw);
+    JoltFloat3 joltQuatRotateVec3(float qx, float qy, float qz, float qw,
+                                   float vx, float vy, float vz);
     MyPhysicsSystem* newPhysicsSystem(int max_bodies, int max_pairs, int max_constraints);
     JPH::BodyInterface* bodyInterface(MyPhysicsSystem* sys);
     JPH::BodyID* createAndAddBody(JPH::BodyInterface* bi, JPH::BodyCreationSettings* settings, int activation);
