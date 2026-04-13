@@ -499,6 +499,24 @@ extern "C" float joltMat44Get(JoltMat44* m, int row, int col) {
     return jm(row, col);
 }
 
+extern "C" JoltMat44 joltMat44Perspective(float fovy, float aspect, float near, float far) {
+    return fromJPHMat(JPH::Mat44::sPerspective(fovy, aspect, near, far));
+}
+
+extern "C" JoltMat44 joltMat44LookAt(float posX, float posY, float posZ,
+                                      float targetX, float targetY, float targetZ,
+                                      float upX, float upY, float upZ) {
+    return fromJPHMat(JPH::Mat44::sLookAt(
+        JPH::Vec3(posX, posY, posZ),
+        JPH::Vec3(targetX, targetY, targetZ),
+        JPH::Vec3(upX, upY, upZ)));
+}
+
+extern "C" JoltFloat3 joltQuatGetEulerAngles(float x, float y, float z, float w) {
+    JPH::Vec3 angles = JPH::Quat(x, y, z, w).GetEulerAngles();
+    return {angles.GetX(), angles.GetY(), angles.GetZ()};
+}
+
 extern "C" JoltFloat3 joltVec3Normalize(float x, float y, float z) {
     JPH::Vec3 v = JPH::Vec3(x, y, z).Normalized();
     return {v.GetX(), v.GetY(), v.GetZ()};

@@ -39,6 +39,11 @@ extern "C" {
     JoltQuat joltMat44GetQuaternion(JoltMat44* m);
     JoltMat44 joltMat44FromQuat(float x, float y, float z, float w);
     float joltMat44Get(JoltMat44* m, int row, int col);
+    JoltMat44 joltMat44Perspective(float fovy, float aspect, float near, float far);
+    JoltMat44 joltMat44LookAt(float posX, float posY, float posZ,
+                               float targetX, float targetY, float targetZ,
+                               float upX, float upY, float upZ);
+    JoltFloat3 joltQuatGetEulerAngles(float x, float y, float z, float w);
     JoltFloat3 joltVec3Normalize(float x, float y, float z);
     JoltQuat joltQuatIdentity();
     JoltQuat joltQuatRotation(float ax, float ay, float az, float angle);
