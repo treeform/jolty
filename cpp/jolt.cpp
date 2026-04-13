@@ -8,6 +8,8 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
+#include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Body/BodyLockInterface.h>
 
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
@@ -168,6 +170,24 @@ extern "C" void GetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, f
     *y = q.GetY();
     *z = q.GetZ();
     *w = q.GetW();
+}
+
+extern "C" float GetBodyMass(MyPhysicsSystem* sys, JPH::BodyID* id)
+{
+    JPH::BodyLockRead lock(sys->physics->GetBodyLockInterfaceNoLock(), *id);
+    if (!lock.Succeeded())
+        return 0.0f;
+
+    const JPH::Body &body = lock.GetBody();
+    if (!body.IsDynamic())
+        return 0.0f;
+
+    const JPH::MotionProperties *motion = body.GetMotionProperties();
+    if (motion == nullptr)
+        return 0.0f;
+
+    float inv_mass = motion->GetInverseMass();
+    return inv_mass > 0.0f ? 1.0f / inv_mass : 0.0f;
 }
 
 extern "C" void GetShapeCenterOfMass(JPH::Shape* shape, float* x, float* y, float* z)

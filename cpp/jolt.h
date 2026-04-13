@@ -3,6 +3,8 @@
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
+#include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Body/BodyLockInterface.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CompoundShape.h>
 #include <Jolt/Physics/Collision/Shape/MutableCompoundShape.h>
@@ -22,6 +24,7 @@ extern "C" {
     void GetLinearVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z);
     void GetAngularVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z);
     void GetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z, float* w);
+    float GetBodyMass(MyPhysicsSystem* sys, JPH::BodyID* id);
     void GetShapeCenterOfMass(JPH::Shape* shape, float* x, float* y, float* z);
     void GetCompoundSubShapePosition(JPH::Shape* shape, int index, float* x, float* y, float* z);
     void GetCompoundSubShapePositionCOM(JPH::Shape* shape, int index, float* x, float* y, float* z);

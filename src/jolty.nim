@@ -275,6 +275,10 @@ proc getRotation*(bi: BodyInterface, bodyId: BodyID): Quat =
   getRotationInternal(bi, bodyId, addr x, addr y, addr z, addr w)
   result = quat(x, y, z, w)
 
+proc getBodyMass*(physics: PhysicsSystem, bodyId: BodyID): float32 =
+  proc getBodyMassInternal(physics: PhysicsSystem, bodyId: BodyID): float32 {.importc: "GetBodyMass", header: "jolt.h".}
+  getBodyMassInternal(physics, bodyId)
+
 proc getShapeCenterOfMass*(shape: Shape): Vec3 =
   var x, y, z: float32
   proc getShapeCenterOfMassInternal(shape: Shape, x, y, z: ptr float32) {.importc: "GetShapeCenterOfMass", header: "jolt.h".}
@@ -351,3 +355,5 @@ proc `mass=`*(settings: BodyCreationSettings, mass: float32) =
   settings.overrideMass = mass
 proc `linearDamping=`*(settings: BodyCreationSettings, damping: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mLinearDamping = #", header: "jolt.h".}
 proc `angularDamping=`*(settings: BodyCreationSettings, damping: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mAngularDamping = #", header: "jolt.h".}
+proc `maxLinearVelocity=`*(settings: BodyCreationSettings, velocity: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mMaxLinearVelocity = #", header: "jolt.h".}
+proc `maxAngularVelocity=`*(settings: BodyCreationSettings, velocity: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mMaxAngularVelocity = #", header: "jolt.h".}
