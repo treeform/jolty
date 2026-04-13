@@ -186,6 +186,8 @@ proc joltMat44Inverse*(m: ptr JoltMat44): JoltMat44 {.importc, header: "jolt.h".
 proc joltVec3Cross*(ax, ay, az, bx, by, bz: float32): JoltFloat3 {.importc, header: "jolt.h".}
 proc joltQuatSlerp*(ax, ay, az, aw, bx, by, bz, bw, t: float32): JoltQuat {.importc, header: "jolt.h".}
 proc joltQuatFromTo*(fromX, fromY, fromZ, toX, toY, toZ: float32): JoltQuat {.importc, header: "jolt.h".}
+proc joltQuatInverse*(x, y, z, w: float32): JoltQuat {.importc, header: "jolt.h".}
+proc joltQuatGetAxisAngle*(x, y, z, w: float32): JoltFloat4 {.importc, header: "jolt.h".}
 proc joltVec3Normalize*(x, y, z: float32): JoltFloat3 {.importc, header: "jolt.h".}
 proc joltQuatIdentity*(): JoltQuat {.importc, header: "jolt.h".}
 proc joltQuatRotation*(ax, ay, az, angle: float32): JoltQuat {.importc, header: "jolt.h".}

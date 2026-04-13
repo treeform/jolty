@@ -50,6 +50,8 @@ extern "C" {
                             float bx, float by, float bz, float bw, float t);
     JoltQuat joltQuatFromTo(float fromX, float fromY, float fromZ,
                              float toX, float toY, float toZ);
+    JoltQuat joltQuatInverse(float x, float y, float z, float w);
+    JoltFloat4 joltQuatGetAxisAngle(float x, float y, float z, float w);
     JoltFloat3 joltVec3Normalize(float x, float y, float z);
     JoltQuat joltQuatIdentity();
     JoltQuat joltQuatRotation(float ax, float ay, float az, float angle);

@@ -541,6 +541,18 @@ extern "C" JoltQuat joltQuatFromTo(float fromX, float fromY, float fromZ,
     return {result.GetX(), result.GetY(), result.GetZ(), result.GetW()};
 }
 
+extern "C" JoltQuat joltQuatInverse(float x, float y, float z, float w) {
+    JPH::Quat result = JPH::Quat(x, y, z, w).Inversed();
+    return {result.GetX(), result.GetY(), result.GetZ(), result.GetW()};
+}
+
+extern "C" JoltFloat4 joltQuatGetAxisAngle(float x, float y, float z, float w) {
+    JPH::Vec3 axis;
+    float angle;
+    JPH::Quat(x, y, z, w).GetAxisAngle(axis, angle);
+    return {axis.GetX(), axis.GetY(), axis.GetZ(), angle};
+}
+
 extern "C" JoltFloat3 joltVec3Normalize(float x, float y, float z) {
     JPH::Vec3 v = JPH::Vec3(x, y, z).Normalized();
     return {v.GetX(), v.GetY(), v.GetZ()};
