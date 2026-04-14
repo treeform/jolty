@@ -27,6 +27,30 @@
 #include <iostream>
 #include "jolt.h"
 
+static JPH::Shape *toJPHShape(ShapeObj *shape) {
+    return reinterpret_cast<JPH::Shape *>(shape);
+}
+
+static const JPH::Shape *toJPHShape(const ShapeObj *shape) {
+    return reinterpret_cast<const JPH::Shape *>(shape);
+}
+
+static JPH::MutableCompoundShapeSettings *toJPHCompoundSettings(MutableCompoundShapeSettingsObj *settings) {
+    return reinterpret_cast<JPH::MutableCompoundShapeSettings *>(settings);
+}
+
+static JPH::BodyInterface *toJPHBodyInterface(BodyInterfaceObj *bi) {
+    return reinterpret_cast<JPH::BodyInterface *>(bi);
+}
+
+static JPH::BodyID *toJPHBodyID(BodyIDObj *id) {
+    return reinterpret_cast<JPH::BodyID *>(id);
+}
+
+static JPH::BodyCreationSettings *toJPHBodyCreationSettings(BodyCreationSettingsObj *settings) {
+    return reinterpret_cast<JPH::BodyCreationSettings *>(settings);
+}
+
 // Math bridge helpers
 static JPH::Mat44 toJPHMat(const JoltMat44& m) {
     return JPH::Mat44(
@@ -108,7 +132,11 @@ struct MyPhysicsSystem
     MyObjectLayerPairFilter* obj_vs_obj;
 };
 
-extern "C" MyPhysicsSystem* newPhysicsSystem(int max_bodies, int max_pairs, int max_constraints)
+static MyPhysicsSystem *toJPHPhysicsSystem(PhysicsSystemObj *sys) {
+    return reinterpret_cast<MyPhysicsSystem *>(sys);
+}
+
+extern "C" PhysicsSystemObj* newPhysicsSystem(int max_bodies, int max_pairs, int max_constraints)
 {
     JPH::RegisterDefaultAllocator();
     JPH::Factory::sInstance = new JPH::Factory();
@@ -132,73 +160,73 @@ extern "C" MyPhysicsSystem* newPhysicsSystem(int max_bodies, int max_pairs, int 
         *sys->obj_vs_obj
     );
 
-    return sys;
+    return reinterpret_cast<PhysicsSystemObj *>(sys);
 }
 
-extern "C" JPH::BodyInterface* bodyInterface(MyPhysicsSystem* sys)
+extern "C" BodyInterfaceObj* bodyInterface(PhysicsSystemObj* sys)
 {
-    return &sys->physics->GetBodyInterface();
+    return reinterpret_cast<BodyInterfaceObj *>(&toJPHPhysicsSystem(sys)->physics->GetBodyInterface());
 }
 
-extern "C" void SetGravity(MyPhysicsSystem* sys, float x, float y, float z)
+extern "C" void SetGravity(PhysicsSystemObj* sys, float x, float y, float z)
 {
-    sys->physics->SetGravity(JPH::Vec3(x, y, z));
+    toJPHPhysicsSystem(sys)->physics->SetGravity(JPH::Vec3(x, y, z));
 }
 
-extern "C" JPH::BodyID* createAndAddBody(JPH::BodyInterface* bi, JPH::BodyCreationSettings* settings, int activation)
+extern "C" BodyIDObj* createAndAddBody(BodyInterfaceObj* bi, BodyCreationSettingsObj* settings, int activation)
 {
-    JPH::BodyID id = bi->CreateAndAddBody(*settings, (JPH::EActivation)activation);
-    return new JPH::BodyID(id);
+    JPH::BodyID id = toJPHBodyInterface(bi)->CreateAndAddBody(*toJPHBodyCreationSettings(settings), (JPH::EActivation)activation);
+    return reinterpret_cast<BodyIDObj *>(new JPH::BodyID(id));
 }
 
-extern "C" void RemoveBody(JPH::BodyInterface* bi, JPH::BodyID* id)
+extern "C" void RemoveBody(BodyInterfaceObj* bi, BodyIDObj* id)
 {
-    bi->RemoveBody(*id);
+    toJPHBodyInterface(bi)->RemoveBody(*toJPHBodyID(id));
 }
 
-extern "C" void DestroyBody(JPH::BodyInterface* bi, JPH::BodyID* id)
+extern "C" void DestroyBody(BodyInterfaceObj* bi, BodyIDObj* id)
 {
-    bi->DestroyBody(*id);
-    delete id;
+    toJPHBodyInterface(bi)->DestroyBody(*toJPHBodyID(id));
+    delete toJPHBodyID(id);
 }
 
-extern "C" void GetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, double* x, double* y, double* z)
+extern "C" void GetPosition(BodyInterfaceObj* bi, BodyIDObj* id, double* x, double* y, double* z)
 {
-    JPH::RVec3 pos = bi->GetPosition(*id);
+    JPH::RVec3 pos = toJPHBodyInterface(bi)->GetPosition(*toJPHBodyID(id));
     *x = pos.GetX();
     *y = pos.GetY();
     *z = pos.GetZ();
 }
 
-extern "C" void GetLinearVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z)
+extern "C" void GetLinearVelocity(BodyInterfaceObj* bi, BodyIDObj* id, float* x, float* y, float* z)
 {
-    JPH::Vec3 velocity = bi->GetLinearVelocity(*id);
+    JPH::Vec3 velocity = toJPHBodyInterface(bi)->GetLinearVelocity(*toJPHBodyID(id));
     *x = velocity.GetX();
     *y = velocity.GetY();
     *z = velocity.GetZ();
 }
 
-extern "C" void GetAngularVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z)
+extern "C" void GetAngularVelocity(BodyInterfaceObj* bi, BodyIDObj* id, float* x, float* y, float* z)
 {
-    JPH::Vec3 velocity = bi->GetAngularVelocity(*id);
+    JPH::Vec3 velocity = toJPHBodyInterface(bi)->GetAngularVelocity(*toJPHBodyID(id));
     *x = velocity.GetX();
     *y = velocity.GetY();
     *z = velocity.GetZ();
 }
 
-extern "C" void GetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float* x, float* y, float* z, float* w)
+extern "C" void GetRotation(BodyInterfaceObj* bi, BodyIDObj* id, float* x, float* y, float* z, float* w)
 {
-    JPH::Quat q = bi->GetRotation(*id);
+    JPH::Quat q = toJPHBodyInterface(bi)->GetRotation(*toJPHBodyID(id));
     *x = q.GetX();
     *y = q.GetY();
     *z = q.GetZ();
     *w = q.GetW();
 }
 
-extern "C" void GetPointInWorld(JPH::BodyInterface* bi, JPH::BodyID* id, float lx, float ly, float lz, double* x, double* y, double* z)
+extern "C" void GetPointInWorld(BodyInterfaceObj* bi, BodyIDObj* id, float lx, float ly, float lz, double* x, double* y, double* z)
 {
-    JPH::RVec3 pos = bi->GetPosition(*id);
-    JPH::Quat rot = bi->GetRotation(*id);
+    JPH::RVec3 pos = toJPHBodyInterface(bi)->GetPosition(*toJPHBodyID(id));
+    JPH::Quat rot = toJPHBodyInterface(bi)->GetRotation(*toJPHBodyID(id));
     JPH::Vec3 local(lx, ly, lz);
     JPH::RVec3 world = pos + JPH::RVec3(rot * local);
     *x = world.GetX();
@@ -206,9 +234,10 @@ extern "C" void GetPointInWorld(JPH::BodyInterface* bi, JPH::BodyID* id, float l
     *z = world.GetZ();
 }
 
-extern "C" float GetBodyMass(MyPhysicsSystem* sys, JPH::BodyID* id)
+extern "C" float GetBodyMass(PhysicsSystemObj* sys, BodyIDObj* id)
 {
-    JPH::BodyLockRead lock(sys->physics->GetBodyLockInterfaceNoLock(), *id);
+    MyPhysicsSystem* actual = toJPHPhysicsSystem(sys);
+    JPH::BodyLockRead lock(actual->physics->GetBodyLockInterfaceNoLock(), *toJPHBodyID(id));
     if (!lock.Succeeded())
         return 0.0f;
 
@@ -224,17 +253,17 @@ extern "C" float GetBodyMass(MyPhysicsSystem* sys, JPH::BodyID* id)
     return inv_mass > 0.0f ? 1.0f / inv_mass : 0.0f;
 }
 
-extern "C" void GetShapeCenterOfMass(JPH::Shape* shape, float* x, float* y, float* z)
+extern "C" void GetShapeCenterOfMass(ShapeObj* shape, float* x, float* y, float* z)
 {
-    JPH::Vec3 com = shape->GetCenterOfMass();
+    JPH::Vec3 com = toJPHShape(shape)->GetCenterOfMass();
     *x = com.GetX();
     *y = com.GetY();
     *z = com.GetZ();
 }
 
-extern "C" void GetCompoundSubShapePosition(JPH::Shape* shape, int index, float* x, float* y, float* z)
+extern "C" void GetCompoundSubShapePosition(ShapeObj* shape, int index, float* x, float* y, float* z)
 {
-    auto *compound = static_cast<JPH::CompoundShape *>(shape);
+    auto *compound = static_cast<JPH::CompoundShape *>(toJPHShape(shape));
     const auto &subshape = compound->GetSubShape((JPH::uint)index);
     JPH::Vec3 pos =
         subshape.GetPositionCOM()
@@ -245,9 +274,9 @@ extern "C" void GetCompoundSubShapePosition(JPH::Shape* shape, int index, float*
     *z = pos.GetZ();
 }
 
-extern "C" void GetCompoundSubShapePositionCOM(JPH::Shape* shape, int index, float* x, float* y, float* z)
+extern "C" void GetCompoundSubShapePositionCOM(ShapeObj* shape, int index, float* x, float* y, float* z)
 {
-    auto *compound = static_cast<JPH::CompoundShape *>(shape);
+    auto *compound = static_cast<JPH::CompoundShape *>(toJPHShape(shape));
     const auto &subshape = compound->GetSubShape((JPH::uint)index);
     JPH::Vec3 pos = subshape.GetPositionCOM();
     *x = pos.GetX();
@@ -255,81 +284,83 @@ extern "C" void GetCompoundSubShapePositionCOM(JPH::Shape* shape, int index, flo
     *z = pos.GetZ();
 }
 
-extern "C" void SetPosition(JPH::BodyInterface* bi, JPH::BodyID* id, double x, double y, double z, int activation)
+extern "C" void SetPosition(BodyInterfaceObj* bi, BodyIDObj* id, double x, double y, double z, int activation)
 {
-    bi->SetPosition(*id, JPH::RVec3(x, y, z), (JPH::EActivation)activation);
+    toJPHBodyInterface(bi)->SetPosition(*toJPHBodyID(id), JPH::RVec3(x, y, z), (JPH::EActivation)activation);
 }
 
-extern "C" void SetRotation(JPH::BodyInterface* bi, JPH::BodyID* id, float x, float y, float z, float w, int activation)
+extern "C" void SetRotation(BodyInterfaceObj* bi, BodyIDObj* id, float x, float y, float z, float w, int activation)
 {
-    bi->SetRotation(*id, JPH::Quat(x, y, z, w), (JPH::EActivation)activation);
+    toJPHBodyInterface(bi)->SetRotation(*toJPHBodyID(id), JPH::Quat(x, y, z, w), (JPH::EActivation)activation);
 }
 
-extern "C" void SetLinearAndAngularVelocity(JPH::BodyInterface* bi, JPH::BodyID* id, float lx, float ly, float lz, float ax, float ay, float az)
+extern "C" void SetLinearAndAngularVelocity(BodyInterfaceObj* bi, BodyIDObj* id, float lx, float ly, float lz, float ax, float ay, float az)
 {
-    bi->SetLinearAndAngularVelocity(*id, JPH::Vec3(lx, ly, lz), JPH::Vec3(ax, ay, az));
+    toJPHBodyInterface(bi)->SetLinearAndAngularVelocity(*toJPHBodyID(id), JPH::Vec3(lx, ly, lz), JPH::Vec3(ax, ay, az));
 }
 
-extern "C" void ApplyForce(JPH::BodyInterface* bi, JPH::BodyID* id, float fx, float fy, float fz)
+extern "C" void ApplyForce(BodyInterfaceObj* bi, BodyIDObj* id, float fx, float fy, float fz)
 {
-    bi->AddForce(*id, JPH::Vec3(fx, fy, fz), JPH::EActivation::Activate);
+    toJPHBodyInterface(bi)->AddForce(*toJPHBodyID(id), JPH::Vec3(fx, fy, fz), JPH::EActivation::Activate);
 }
 
-extern "C" void ApplyForceAtPosition(JPH::BodyInterface* bi, JPH::BodyID* id, float fx, float fy, float fz, double px, double py, double pz)
+extern "C" void ApplyForceAtPosition(BodyInterfaceObj* bi, BodyIDObj* id, float fx, float fy, float fz, double px, double py, double pz)
 {
     JPH::Vec3 force(fx, fy, fz);
     JPH::RVec3 point(px, py, pz);
-    JPH::RVec3 com = bi->GetCenterOfMassPosition(*id);
+    JPH::RVec3 com = toJPHBodyInterface(bi)->GetCenterOfMassPosition(*toJPHBodyID(id));
     JPH::Vec3 torque = JPH::Vec3(point - com).Cross(force);
-    bi->AddForceAndTorque(*id, force, torque, JPH::EActivation::Activate);
+    toJPHBodyInterface(bi)->AddForceAndTorque(*toJPHBodyID(id), force, torque, JPH::EActivation::Activate);
 }
 
-extern "C" void Update(MyPhysicsSystem* sys, float dt, int num_sub_steps)
+extern "C" void Update(PhysicsSystemObj* sys, float dt, int num_sub_steps)
 {
-    sys->physics->Update(dt, num_sub_steps, sys->temp_allocator, sys->job_system);
+    MyPhysicsSystem* actual = toJPHPhysicsSystem(sys);
+    actual->physics->Update(dt, num_sub_steps, actual->temp_allocator, actual->job_system);
 }
 
-extern "C" void OptimizeBroadPhase(MyPhysicsSystem* sys)
+extern "C" void OptimizeBroadPhase(PhysicsSystemObj* sys)
 {
-    sys->physics->OptimizeBroadPhase();
+    toJPHPhysicsSystem(sys)->physics->OptimizeBroadPhase();
 }
 
-extern "C" void Destroy(MyPhysicsSystem* sys)
+extern "C" void Destroy(PhysicsSystemObj* sys)
 {
-    delete sys->physics;
-    delete sys->temp_allocator;
-    delete sys->job_system;
-    delete sys->bp_interface;
-    delete sys->obj_vs_bp;
-    delete sys->obj_vs_obj;
-    delete sys;
+    MyPhysicsSystem* actual = toJPHPhysicsSystem(sys);
+    delete actual->physics;
+    delete actual->temp_allocator;
+    delete actual->job_system;
+    delete actual->bp_interface;
+    delete actual->obj_vs_bp;
+    delete actual->obj_vs_obj;
+    delete actual;
 
     JPH::UnregisterTypes();
     delete JPH::Factory::sInstance;
     JPH::Factory::sInstance = nullptr;
 }
 
-extern "C" JPH::Shape* newBoxShape(float x, float y, float z)
+extern "C" ShapeObj* newBoxShape(float x, float y, float z)
 {
-    return new JPH::BoxShape(JPH::Vec3(x, y, z));
+    return reinterpret_cast<ShapeObj *>(new JPH::BoxShape(JPH::Vec3(x, y, z)));
 }
 
-extern "C" JPH::Shape* newSphereShape(float radius)
+extern "C" ShapeObj* newSphereShape(float radius)
 {
-    return new JPH::SphereShape(radius);
+    return reinterpret_cast<ShapeObj *>(new JPH::SphereShape(radius));
 }
 
-extern "C" JPH::Shape* newCylinderShape(float half_height, float radius)
+extern "C" ShapeObj* newCylinderShape(float half_height, float radius)
 {
-    return new JPH::CylinderShape(half_height, radius);
+    return reinterpret_cast<ShapeObj *>(new JPH::CylinderShape(half_height, radius));
 }
 
-extern "C" JPH::Shape* newCapsuleShape(float half_height, float radius)
+extern "C" ShapeObj* newCapsuleShape(float half_height, float radius)
 {
-    return new JPH::CapsuleShape(half_height, radius);
+    return reinterpret_cast<ShapeObj *>(new JPH::CapsuleShape(half_height, radius));
 }
 
-extern "C" JPH::Shape* newTaperedCapsuleShape(float half_height, float top_radius, float bottom_radius)
+extern "C" ShapeObj* newTaperedCapsuleShape(float half_height, float top_radius, float bottom_radius)
 {
     JPH::TaperedCapsuleShapeSettings settings(half_height, top_radius, bottom_radius);
     JPH::Shape::ShapeResult result = settings.Create();
@@ -337,10 +368,10 @@ extern "C" JPH::Shape* newTaperedCapsuleShape(float half_height, float top_radiu
         return nullptr;
     JPH::Shape* shape = result.Get().GetPtr();
     shape->AddRef(); // keep alive beyond result scope
-    return shape;
+    return reinterpret_cast<ShapeObj *>(shape);
 }
 
-extern "C" JPH::Shape* newTaperedCylinderShape(float half_height, float top_radius, float bottom_radius)
+extern "C" ShapeObj* newTaperedCylinderShape(float half_height, float top_radius, float bottom_radius)
 {
     JPH::TaperedCylinderShapeSettings settings(half_height, top_radius, bottom_radius);
     JPH::Shape::ShapeResult result = settings.Create();
@@ -348,15 +379,15 @@ extern "C" JPH::Shape* newTaperedCylinderShape(float half_height, float top_radi
         return nullptr;
     JPH::Shape* shape = result.Get().GetPtr();
     shape->AddRef(); // keep alive beyond result scope
-    return shape;
+    return reinterpret_cast<ShapeObj *>(shape);
 }
 
-extern "C" JPH::MutableCompoundShapeSettings* newMutableCompoundShapeSettings()
+extern "C" MutableCompoundShapeSettingsObj* newMutableCompoundShapeSettings()
 {
-    return new JPH::MutableCompoundShapeSettings();
+    return reinterpret_cast<MutableCompoundShapeSettingsObj *>(new JPH::MutableCompoundShapeSettings());
 }
 
-extern "C" JPH::Shape* newMeshShape(const float* vertices, int vertex_count, const uint32_t* indices, int index_count)
+extern "C" ShapeObj* newMeshShape(const float* vertices, int vertex_count, const uint32_t* indices, int index_count)
 {
     using namespace JPH;
     if (vertices == nullptr || indices == nullptr || vertex_count <= 0 || index_count <= 0 || (index_count % 3) != 0)
@@ -383,30 +414,30 @@ extern "C" JPH::Shape* newMeshShape(const float* vertices, int vertex_count, con
         return nullptr;
     Shape* shape = result.Get().GetPtr();
     shape->AddRef();
-    return shape;
+    return reinterpret_cast<ShapeObj *>(shape);
 }
 
-extern "C" void compoundAddShape(JPH::MutableCompoundShapeSettings* settings, float px, float py, float pz, float qx, float qy, float qz, float qw, JPH::Shape* shape)
+extern "C" void compoundAddShape(MutableCompoundShapeSettingsObj* settings, float px, float py, float pz, float qx, float qy, float qz, float qw, ShapeObj* shape)
 {
-    settings->AddShape(JPH::Vec3(px, py, pz), JPH::Quat(qx, qy, qz, qw), shape);
+    toJPHCompoundSettings(settings)->AddShape(JPH::Vec3(px, py, pz), JPH::Quat(qx, qy, qz, qw), toJPHShape(shape));
 }
 
-extern "C" JPH::Shape* compoundCreateShape(JPH::MutableCompoundShapeSettings* settings)
+extern "C" ShapeObj* compoundCreateShape(MutableCompoundShapeSettingsObj* settings)
 {
-    JPH::Shape::ShapeResult result = settings->Create();
+    JPH::Shape::ShapeResult result = toJPHCompoundSettings(settings)->Create();
     if (result.HasError())
         return nullptr;
     JPH::Shape* shape = result.Get().GetPtr();
     shape->AddRef();
-    return shape;
+    return reinterpret_cast<ShapeObj *>(shape);
 }
 
-extern "C" void destroyMutableCompoundShapeSettings(JPH::MutableCompoundShapeSettings* settings)
+extern "C" void destroyMutableCompoundShapeSettings(MutableCompoundShapeSettingsObj* settings)
 {
-    delete settings;
+    delete toJPHCompoundSettings(settings);
 }
 
-extern "C" JPH::Shape* newHeightFieldShape(const float* samples, int sample_count, float offset_x, float offset_y, float offset_z, float scale_x, float scale_y, float scale_z)
+extern "C" ShapeObj* newHeightFieldShape(const float* samples, int sample_count, float offset_x, float offset_y, float offset_z, float scale_x, float scale_y, float scale_z)
 {
     using namespace JPH;
     HeightFieldShapeSettings settings(samples, Vec3(offset_x, offset_y, offset_z), Vec3(scale_x, scale_y, scale_z), (uint32)sample_count);
@@ -415,12 +446,54 @@ extern "C" JPH::Shape* newHeightFieldShape(const float* samples, int sample_coun
         return nullptr;
     Shape* shape = result.Get().GetPtr();
     shape->AddRef();
-    return shape;
+    return reinterpret_cast<ShapeObj *>(shape);
 }
 
-extern "C" JPH::BodyCreationSettings* newBodyCreationSettings(JPH::Shape* shape, double px, double py, double pz, float rx, float ry, float rz, float rw, int motion_type, int layer)
+extern "C" BodyCreationSettingsObj* newBodyCreationSettings(ShapeObj* shape, double px, double py, double pz, float rx, float ry, float rz, float rw, int motion_type, int layer)
 {
-    return new JPH::BodyCreationSettings(shape, JPH::RVec3(px, py, pz), JPH::Quat(rx, ry, rz, rw), (JPH::EMotionType)motion_type, (JPH::ObjectLayer)layer);
+    return reinterpret_cast<BodyCreationSettingsObj *>(
+        new JPH::BodyCreationSettings(toJPHShape(shape), JPH::RVec3(px, py, pz), JPH::Quat(rx, ry, rz, rw), (JPH::EMotionType)motion_type, (JPH::ObjectLayer)layer)
+    );
+}
+
+extern "C" void bodyCreationSettingsSetFriction(BodyCreationSettingsObj* settings, float friction)
+{
+    toJPHBodyCreationSettings(settings)->mFriction = friction;
+}
+
+extern "C" void bodyCreationSettingsSetRestitution(BodyCreationSettingsObj* settings, float restitution)
+{
+    toJPHBodyCreationSettings(settings)->mRestitution = restitution;
+}
+
+extern "C" void bodyCreationSettingsSetOverrideMassProperties(BodyCreationSettingsObj* settings, int value)
+{
+    toJPHBodyCreationSettings(settings)->mOverrideMassProperties = (JPH::EOverrideMassProperties)value;
+}
+
+extern "C" void bodyCreationSettingsSetOverrideMass(BodyCreationSettingsObj* settings, float mass)
+{
+    toJPHBodyCreationSettings(settings)->mMassPropertiesOverride.mMass = mass;
+}
+
+extern "C" void bodyCreationSettingsSetLinearDamping(BodyCreationSettingsObj* settings, float damping)
+{
+    toJPHBodyCreationSettings(settings)->mLinearDamping = damping;
+}
+
+extern "C" void bodyCreationSettingsSetAngularDamping(BodyCreationSettingsObj* settings, float damping)
+{
+    toJPHBodyCreationSettings(settings)->mAngularDamping = damping;
+}
+
+extern "C" void bodyCreationSettingsSetMaxLinearVelocity(BodyCreationSettingsObj* settings, float velocity)
+{
+    toJPHBodyCreationSettings(settings)->mMaxLinearVelocity = velocity;
+}
+
+extern "C" void bodyCreationSettingsSetMaxAngularVelocity(BodyCreationSettingsObj* settings, float velocity)
+{
+    toJPHBodyCreationSettings(settings)->mMaxAngularVelocity = velocity;
 }
 
 // ------------------------------------------------------------

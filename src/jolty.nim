@@ -1,8 +1,5 @@
 import std/[os, strutils]
 
-when not defined(cpp):
-  {.error: "jolty requires Nim's C++ backend; use `nim cpp` or `nim cpp -r`.".}
-
 const
   packageRoot = currentSourcePath.parentDir().parentDir()
   joltDir = packageRoot / "JoltPhysics"
@@ -201,7 +198,7 @@ const AllLayers* = 0
 
 type
   RVec3* = DVec3
-  ShapeObj {.importc: "JPH::Shape", header: "jolt.h", nodecl.} = object
+  ShapeObj {.importc: "ShapeObj", header: "jolt.h", nodecl.} = object
   Shape* = ptr ShapeObj
   BoxShape* = Shape
   SphereShape* = Shape
@@ -209,29 +206,29 @@ type
   CapsuleShape* = Shape
   TaperedCapsuleShape* = Shape
   TaperedCylinderShape* = Shape
-  MutableCompoundShapeSettingsObj {.importc: "JPH::MutableCompoundShapeSettings", header: "jolt.h", nodecl.} = object
+  MutableCompoundShapeSettingsObj {.importc: "MutableCompoundShapeSettingsObj", header: "jolt.h", nodecl.} = object
   MutableCompoundShapeSettings* = ptr MutableCompoundShapeSettingsObj
   HeightFieldShape* = Shape
 
-  PhysicsSystemObj {.importc: "MyPhysicsSystem", header: "jolt.h", nodecl.} = object
+  PhysicsSystemObj {.importc: "PhysicsSystemObj", header: "jolt.h", nodecl.} = object
   PhysicsSystem* = ptr PhysicsSystemObj
 
-  BodyInterfaceObj {.importc: "JPH::BodyInterface", header: "jolt.h", nodecl.} = object
+  BodyInterfaceObj {.importc: "BodyInterfaceObj", header: "jolt.h", nodecl.} = object
   BodyInterface* = ptr BodyInterfaceObj
 
-  BodyIDObj {.importc: "JPH::BodyID", header: "jolt.h", nodecl.} = object
+  BodyIDObj {.importc: "BodyIDObj", header: "jolt.h", nodecl.} = object
   BodyID* = ptr BodyIDObj
 
-  BodyCreationSettingsObj {.importc: "JPH::BodyCreationSettings", header: "jolt.h", nodecl.} = object
+  BodyCreationSettingsObj {.importc: "BodyCreationSettingsObj", header: "jolt.h", nodecl.} = object
   BodyCreationSettings* = ptr BodyCreationSettingsObj
 
   EActivation* = distinct int
-  EOverrideMassProperties* {.importc: "JPH::EOverrideMassProperties", header: "jolt.h".} = enum
-    CalculateMassAndInertia,
-    CalculateInertia,
-    MassAndInertiaProvided
+  EOverrideMassProperties* = distinct int32
 const Activate* = EActivation(0)
 const DontActivate* = EActivation(1)
+const CalculateMassAndInertia* = EOverrideMassProperties(0)
+const CalculateInertia* = EOverrideMassProperties(1)
+const MassAndInertiaProvided* = EOverrideMassProperties(2)
 
 proc toRVec3*(value: Vec3): RVec3 =
   dvec3(value.x.float64, value.y.float64, value.z.float64)
@@ -468,14 +465,37 @@ proc newBodyCreationSettings*(shape: Shape, position: RVec3, rotation: Quat, mot
 proc newBodyCreationSettings*(shape: Shape, position: Vec3, rotation: Quat, motionType: int, layer: int): BodyCreationSettings =
   newBodyCreationSettings(shape, position.toRVec3, rotation, motionType, layer)
 
-proc `friction=`*(settings: BodyCreationSettings, friction: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mFriction = #", header: "jolt.h".}
-proc `restitution=`*(settings: BodyCreationSettings, restitution: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mRestitution = #", header: "jolt.h".}
-proc `overrideMassProperties=`*(settings: BodyCreationSettings, value: EOverrideMassProperties) {.importcpp: "((JPH::BodyCreationSettings*)#)->mOverrideMassProperties = #", header: "jolt.h".}
-proc `overrideMass=`*(settings: BodyCreationSettings, mass: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mMassPropertiesOverride.mMass = #", header: "jolt.h".}
+proc bodyCreationSettingsSetFriction(settings: BodyCreationSettings, friction: float32) {.importc, header: "jolt.h".}
+proc bodyCreationSettingsSetRestitution(settings: BodyCreationSettings, restitution: float32) {.importc, header: "jolt.h".}
+proc bodyCreationSettingsSetOverrideMassProperties(settings: BodyCreationSettings, value: int32) {.importc, header: "jolt.h".}
+proc bodyCreationSettingsSetOverrideMass(settings: BodyCreationSettings, mass: float32) {.importc, header: "jolt.h".}
+proc bodyCreationSettingsSetLinearDamping(settings: BodyCreationSettings, damping: float32) {.importc, header: "jolt.h".}
+proc bodyCreationSettingsSetAngularDamping(settings: BodyCreationSettings, damping: float32) {.importc, header: "jolt.h".}
+proc bodyCreationSettingsSetMaxLinearVelocity(settings: BodyCreationSettings, velocity: float32) {.importc, header: "jolt.h".}
+proc bodyCreationSettingsSetMaxAngularVelocity(settings: BodyCreationSettings, velocity: float32) {.importc, header: "jolt.h".}
+
+proc `friction=`*(settings: BodyCreationSettings, friction: float32) =
+  bodyCreationSettingsSetFriction(settings, friction)
+
+proc `restitution=`*(settings: BodyCreationSettings, restitution: float32) =
+  bodyCreationSettingsSetRestitution(settings, restitution)
+
+proc `overrideMassProperties=`*(settings: BodyCreationSettings, value: EOverrideMassProperties) =
+  bodyCreationSettingsSetOverrideMassProperties(settings, value.int32)
+
+proc `overrideMass=`*(settings: BodyCreationSettings, mass: float32) =
+  bodyCreationSettingsSetOverrideMass(settings, mass)
 proc `mass=`*(settings: BodyCreationSettings, mass: float32) =
   settings.overrideMassProperties = CalculateInertia
   settings.overrideMass = mass
-proc `linearDamping=`*(settings: BodyCreationSettings, damping: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mLinearDamping = #", header: "jolt.h".}
-proc `angularDamping=`*(settings: BodyCreationSettings, damping: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mAngularDamping = #", header: "jolt.h".}
-proc `maxLinearVelocity=`*(settings: BodyCreationSettings, velocity: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mMaxLinearVelocity = #", header: "jolt.h".}
-proc `maxAngularVelocity=`*(settings: BodyCreationSettings, velocity: float32) {.importcpp: "((JPH::BodyCreationSettings*)#)->mMaxAngularVelocity = #", header: "jolt.h".}
+proc `linearDamping=`*(settings: BodyCreationSettings, damping: float32) =
+  bodyCreationSettingsSetLinearDamping(settings, damping)
+
+proc `angularDamping=`*(settings: BodyCreationSettings, damping: float32) =
+  bodyCreationSettingsSetAngularDamping(settings, damping)
+
+proc `maxLinearVelocity=`*(settings: BodyCreationSettings, velocity: float32) =
+  bodyCreationSettingsSetMaxLinearVelocity(settings, velocity)
+
+proc `maxAngularVelocity=`*(settings: BodyCreationSettings, velocity: float32) =
+  bodyCreationSettingsSetMaxAngularVelocity(settings, velocity)
