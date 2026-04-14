@@ -239,13 +239,34 @@ proc toRVec3*(value: Vec3): RVec3 =
 proc toVec3*(value: RVec3): Vec3 =
   vec3(value.x.float32, value.y.float32, value.z.float32)
 
-proc toJoltQuat(rot: Quat): Quat =
-  ## Adapt a vmath quaternion to Jolt's rotation convention.
+proc toVec3*(value: JoltFloat3): Vec3 =
+  vec3(value.x, value.y, value.z)
+
+proc toVec4*(value: JoltFloat4): Vec4 =
+  vec4(value.x, value.y, value.z, value.w)
+
+proc toJoltQuat*(rot: Quat): JoltQuat =
+  ## VMath 3.x and Jolt use the same quaternion convention and component order.
+  ## This is a direct passthrough, not a handedness flip or transpose-style fixup.
+  JoltQuat(x: rot.x, y: rot.y, z: rot.z, w: rot.w)
+
+proc toVMathQuat*(rot: JoltQuat): Quat =
+  ## Jolt quaternions map directly back into VMath.
   quat(rot.x, rot.y, rot.z, rot.w)
 
-proc fromJoltQuat(rot: Quat): Quat =
-  ## Adapt a Jolt quaternion back to vmath's rotation convention.
-  quat(rot.x, rot.y, rot.z, rot.w)
+proc toJoltMat44*(m: Mat4): JoltMat44 =
+  ## Jolt Mat44 and modern VMath Mat4 share the same stored 16-scalar layout.
+  ## This copies the matrix exactly as stored, with no transpose or axis remap.
+  for col in 0 ..< 4:
+    for row in 0 ..< 4:
+      result.m[col * 4 + row] = m[row, col]
+
+proc toMat4*(m: JoltMat44): Mat4 =
+  ## Jolt Mat44 and modern VMath Mat4 share the same stored 16-scalar layout.
+  ## This copies the matrix exactly as stored, with no transpose or axis remap.
+  for col in 0 ..< 4:
+    for row in 0 ..< 4:
+      result[row, col] = m.m[col * 4 + row]
 
 proc isNil*(shape: Shape): bool =
   cast[pointer](shape) == nil
@@ -331,7 +352,7 @@ proc getRotation*(bi: BodyInterface, bodyId: BodyID): Quat =
   var x, y, z, w: float32
   proc getRotationInternal(bi: BodyInterface, bodyId: BodyID, x, y, z, w: ptr float32) {.importc: "GetRotation", header: "jolt.h".}
   getRotationInternal(bi, bodyId, addr x, addr y, addr z, addr w)
-  result = quat(x, y, z, w).fromJoltQuat
+  result = JoltQuat(x: x, y: y, z: z, w: w).toVMathQuat
 
 proc getPointInWorld*(bi: BodyInterface, bodyId: BodyID, localPoint: Vec3): RVec3 =
   var x, y, z: float64

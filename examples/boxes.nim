@@ -332,8 +332,8 @@ proc createTaperedCylinderNode(topRadius, bottomRadius, halfHeight: float32, seg
     let nz = st
     let ny = slope
     let nrm = vec3(nx, ny, nz).normalize()
-    node.points.add(vec3(rt * ct, -halfHeight, rt * st))
-    node.points.add(vec3(rb * ct,  halfHeight, rb * st))
+    node.points.add(vec3(rb * ct, -halfHeight, rb * st))
+    node.points.add(vec3(rt * ct,  halfHeight, rt * st))
     node.normals.add(nrm)
     node.normals.add(nrm)
     node.uvs.add(vec2(t, 0))
@@ -347,26 +347,6 @@ proc createTaperedCylinderNode(topRadius, bottomRadius, halfHeight: float32, seg
     node.indices16.add([next, base + 1, next + 1])
 
   # bottom cap
-  let topCenterIdx = node.points.len.uint16
-  node.points.add(vec3(0, halfHeight, 0))
-  node.normals.add(vec3(0, 1, 0))
-  node.uvs.add(vec2(0.5, 0.5))
-
-  for i in 0 .. segments:
-    let theta = 2.0f * PI * i.float32 / segments.float32
-    let x = bottomRadius * cos(theta)
-    let z = bottomRadius * sin(theta)
-    node.points.add(vec3(x, halfHeight, z))
-    node.normals.add(vec3(0, 1, 0))
-    node.uvs.add(vec2(0.5 + x / (2 * bottomRadius), 0.5 + z / (2 * bottomRadius)))
-
-  for i in 0 ..< segments:
-    let a = topCenterIdx
-    let b = (topCenterIdx + 1 + i.uint16).uint16
-    let c = (topCenterIdx + 1 + ((i + 1).uint16 mod segments.uint16)).uint16
-    node.indices16.add([a, c, b])
-
-  # top cap
   let bottomCenterIdx = node.points.len.uint16
   node.points.add(vec3(0, -halfHeight, 0))
   node.normals.add(vec3(0, -1, 0))
@@ -374,16 +354,36 @@ proc createTaperedCylinderNode(topRadius, bottomRadius, halfHeight: float32, seg
 
   for i in 0 .. segments:
     let theta = 2.0f * PI * i.float32 / segments.float32
-    let x = topRadius * cos(theta)
-    let z = topRadius * sin(theta)
+    let x = bottomRadius * cos(theta)
+    let z = bottomRadius * sin(theta)
     node.points.add(vec3(x, -halfHeight, z))
     node.normals.add(vec3(0, -1, 0))
-    node.uvs.add(vec2(0.5 + x / (2 * topRadius), 0.5 + z / (2 * topRadius)))
+    node.uvs.add(vec2(0.5 + x / (2 * bottomRadius), 0.5 + z / (2 * bottomRadius)))
 
   for i in 0 ..< segments:
     let a = bottomCenterIdx
     let b = (bottomCenterIdx + 1 + ((i + 1).uint16 mod segments.uint16)).uint16
     let c = (bottomCenterIdx + 1 + i.uint16).uint16
+    node.indices16.add([a, c, b])
+
+  # top cap
+  let topCenterIdx = node.points.len.uint16
+  node.points.add(vec3(0, halfHeight, 0))
+  node.normals.add(vec3(0, 1, 0))
+  node.uvs.add(vec2(0.5, 0.5))
+
+  for i in 0 .. segments:
+    let theta = 2.0f * PI * i.float32 / segments.float32
+    let x = topRadius * cos(theta)
+    let z = topRadius * sin(theta)
+    node.points.add(vec3(x, halfHeight, z))
+    node.normals.add(vec3(0, 1, 0))
+    node.uvs.add(vec2(0.5 + x / (2 * topRadius), 0.5 + z / (2 * topRadius)))
+
+  for i in 0 ..< segments:
+    let a = topCenterIdx
+    let b = (topCenterIdx + 1 + i.uint16).uint16
+    let c = (topCenterIdx + 1 + ((i + 1).uint16 mod segments.uint16)).uint16
     node.indices16.add([a, c, b])
 
   node.colors = newSeq[ColorRGBX](node.points.len)
@@ -884,8 +884,8 @@ window.onFrame = proc() =
   measureStart("controls")
   if window.buttonDown[MouseMiddle] or (window.buttonDown[MouseLeft] and window.buttonDown[KeyLeftSuper]):
     let rot = 300.0f
-    camRotation = rotateY(-window.mouseDelta.x.float32 / rot) * camRotation
-    camRotation = rotateX(-window.mouseDelta.y.float32 / rot) * camRotation
+    camRotation = rotateY(window.mouseDelta.x.float32 / rot) * camRotation
+    camRotation = rotateX(window.mouseDelta.y.float32 / rot) * camRotation
 
   let a = 0.20
   if window.scrollDelta.y > 0: camDolly *= 1 - a

@@ -1,5 +1,4 @@
 import std/[times, tables]
-import boxy
 
 var
   perfMetricsStart: Table[string, float]
