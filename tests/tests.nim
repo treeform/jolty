@@ -1,1 +1,1 @@
-include test_generate_api
+include test_jolty_api

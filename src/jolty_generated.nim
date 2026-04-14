@@ -386,7 +386,7 @@ proc setPosition*(bi: BodyInterface, bodyId: BodyID, pos: Vec3, activation: EAct
 
 proc setRotation*(bi: BodyInterface, bodyId: BodyID, rot: Quat, activation: EActivation = Activate) =
   proc setRotationInternal(bi: BodyInterface, bodyId: BodyID, x, y, z, w: float32, activation: int) {.importc: "SetRotation", nodecl.}
-  let joltRot = rot.toJoltQuat
+  let joltRot = normalize(rot).toJoltQuat
   setRotationInternal(
     bi,
     bodyId,
@@ -522,7 +522,7 @@ proc newMeshShape*(vertices: ptr float32, vertexCount: int, indices: ptr uint32,
 proc newMutableCompoundShapeSettingsRaw(): MutableCompoundShapeSettings {.importc: "newMutableCompoundShapeSettings", nodecl.}
 proc compoundAddShape*(settings: MutableCompoundShapeSettings, pos: Vec3, rot: Quat, shape: Shape) =
   proc compoundAddShapeInternal(settings: MutableCompoundShapeSettings, px, py, pz, qx, qy, qz, qw: float32, shape: Shape) {.importc: "compoundAddShape", nodecl.}
-  let joltRot = rot.toJoltQuat
+  let joltRot = normalize(rot).toJoltQuat
   compoundAddShapeInternal(
     settings,
     pos.x,
@@ -551,7 +551,7 @@ proc newHeightFieldShape*(samples: ptr float32, sampleCount: int, offset, scale:
 
 proc newBodyCreationSettings*(shape: Shape, position: RVec3, rotation: Quat, motionType: int, layer: int): BodyCreationSettings =
   proc newBodyCreationSettingsInternal(shape: Shape, px, py, pz: float64, rx, ry, rz, rw: float32, motionType, layer: int): BodyCreationSettings {.importc: "newBodyCreationSettings", nodecl.}
-  let joltRot = rotation.toJoltQuat
+  let joltRot = normalize(rotation).toJoltQuat
   newBodyCreationSettingsInternal(
     shape,
     position.x,
