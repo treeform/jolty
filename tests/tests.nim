@@ -1,1 +1,1 @@
-include test_staging_split
+include test_generate_api

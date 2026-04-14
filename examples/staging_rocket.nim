@@ -192,7 +192,8 @@ proc gravityForceAt(pos: RVec3, mass: float32): Vec3 =
   let surfaceForce = GravitySurfaceAccel.float64 * mass.float64
   let radius = sqrt(radiusSq)
   let forceScale = -surfaceForce * (PlanetRadius.float64 * PlanetRadius.float64) / (radiusSq * radius)
-  result = (rel * forceScale).toVec3
+  let scaled = rel * forceScale
+  result = vec3(scaled.x.float32, scaled.y.float32, scaled.z.float32)
 
 proc gravityAccelerationAt(pos: RVec3): RVec3 =
   let rel = pos - planetCenter()
@@ -218,7 +219,7 @@ proc updateOrbitPreview() =
   var pos = bi.getPosition(rocketBody)
   var vel = bi.getLinearVelocity(rocketBody).toRVec3
 
-  orbitPoints.add(pos.toVec3)
+  orbitPoints.add(vec3(pos.x.float32, pos.y.float32, pos.z.float32))
   for _ in 0 ..< orbitPreviewSteps:
     let rel = pos - planetCenter()
     let radiusSq = rel.x * rel.x + rel.y * rel.y + rel.z * rel.z
@@ -228,7 +229,7 @@ proc updateOrbitPreview() =
     let radius = sqrt(radiusSq)
     if radius <= PlanetRadius.float64:
       let surfacePos = planetCenter() + rel * (PlanetRadius.float64 / radius)
-      orbitPoints.add(surfacePos.toVec3)
+      orbitPoints.add(vec3(surfacePos.x.float32, surfacePos.y.float32, surfacePos.z.float32))
       break
 
     let accel = gravityAccelerationAt(pos)
@@ -240,11 +241,11 @@ proc updateOrbitPreview() =
     if nextRadiusSq <= PlanetRadius.float64 * PlanetRadius.float64:
       let nextRadius = sqrt(max(nextRadiusSq, 1e-9))
       let surfacePos = planetCenter() + nextRel * (PlanetRadius.float64 / nextRadius)
-      orbitPoints.add(surfacePos.toVec3)
+      orbitPoints.add(vec3(surfacePos.x.float32, surfacePos.y.float32, surfacePos.z.float32))
       break
 
     pos = nextPos
-    orbitPoints.add(pos.toVec3)
+    orbitPoints.add(vec3(pos.x.float32, pos.y.float32, pos.z.float32))
 
   glBindVertexArray(orbitVao)
   glBindBuffer(GL_ARRAY_BUFFER, orbitVbo)
@@ -563,7 +564,8 @@ proc addOrbitalObject(name: string, radius, mass, altitude: float32, tint: Color
 
   let orbitRadius = PlanetRadius + altitude
   let resetOffset = vec3(0, orbitRadius, 0)
-  let startPos = planetCenter().toVec3 + resetOffset
+  let center = planetCenter()
+  let startPos = vec3(center.x.float32, center.y.float32, center.z.float32) + resetOffset
   let startVelocity = vec3(circularOrbitSpeed(orbitRadius.float64), 0, 0)
 
   let settings = newBodyCreationSettings(
@@ -882,20 +884,25 @@ proc applyRocketInput(dt: float32) =
 
 proc syncVisuals() =
   if not bodyIsNil(planetBody):
-    planetNode.pos = bi.getPosition(planetBody).toVec3
+    let planetPos = bi.getPosition(planetBody)
+    planetNode.pos = vec3(planetPos.x.float32, planetPos.y.float32, planetPos.z.float32)
     planetNode.rot = bi.getRotation(planetBody)
   if not bodyIsNil(rocketBody):
-    rocketNode.pos = bi.getPosition(rocketBody).toVec3
+    let rocketPos = bi.getPosition(rocketBody)
+    rocketNode.pos = vec3(rocketPos.x.float32, rocketPos.y.float32, rocketPos.z.float32)
     rocketNode.rot = bi.getRotation(rocketBody)
   if not bodyIsNil(standBody):
-    standNode.pos = bi.getPosition(standBody).toVec3
+    let standPos = bi.getPosition(standBody)
+    standNode.pos = vec3(standPos.x.float32, standPos.y.float32, standPos.z.float32)
     standNode.rot = bi.getRotation(standBody)
   if staged and not bodyIsNil(lowerStageBody) and lowerStageNode != nil:
-    lowerStageNode.pos = bi.getPosition(lowerStageBody).toVec3
+    let lowerStagePos = bi.getPosition(lowerStageBody)
+    lowerStageNode.pos = vec3(lowerStagePos.x.float32, lowerStagePos.y.float32, lowerStagePos.z.float32)
     lowerStageNode.rot = bi.getRotation(lowerStageBody)
   for orbitalObject in orbitalObjects:
     if not bodyIsNil(orbitalObject.body) and orbitalObject.node != nil:
-      orbitalObject.node.pos = bi.getPosition(orbitalObject.body).toVec3
+      let orbitalPos = bi.getPosition(orbitalObject.body)
+      orbitalObject.node.pos = vec3(orbitalPos.x.float32, orbitalPos.y.float32, orbitalPos.z.float32)
       orbitalObject.node.rot = bi.getRotation(orbitalObject.body)
 
 window.onFrame = proc() =
@@ -908,7 +915,12 @@ window.onFrame = proc() =
   syncVisuals()
   updateOrbitPreview()
 
-  let target = if not bodyIsNil(rocketBody): bi.getPosition(rocketBody).toVec3 else: vec3(0, 0, 0)
+  let target =
+    if not bodyIsNil(rocketBody):
+      let rocketPos = bi.getPosition(rocketBody)
+      vec3(rocketPos.x.float32, rocketPos.y.float32, rocketPos.z.float32)
+    else:
+      vec3(0, 0, 0)
   let view = updateCamera(target)
   let width = max(window.size.x, 1)
   let height = max(window.size.y, 1)

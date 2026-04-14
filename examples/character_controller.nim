@@ -299,7 +299,8 @@ window.onFrame = proc() =
   updateCharacterControl(dt)
   physics.update(dt, 1)
 
-  let pos = bi.getPosition(characterBody).toVec3
+  let bodyPos = bi.getPosition(characterBody)
+  let pos = vec3(bodyPos.x.float32, bodyPos.y.float32, bodyPos.z.float32)
   characterNode.pos = pos
   characterNode.rot = quat(0, 0, 0, 1)
 

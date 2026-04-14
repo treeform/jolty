@@ -869,7 +869,7 @@ window.onFrame = proc() =
 
       let lenScale = 0.5f + min(totalForce.length * 0.001f, 2.0f)
       forceNode.visible = true
-      forceNode.pos = contact.toVec3
+      forceNode.pos = vec3(contact.x.float32, contact.y.float32, contact.z.float32)
       forceNode.rot = indicatorRot
       forceNode.scale = vec3(1, lenScale, 1)
     else:
@@ -918,14 +918,14 @@ window.onFrame = proc() =
   # Update boxes from physics
   let floorPos = bi.getPosition(floorId)
   let floorRot = bi.getRotation(floorId)
-  terrainNode.pos = floorPos.toVec3
+  terrainNode.pos = vec3(floorPos.x.float32, floorPos.y.float32, floorPos.z.float32)
   terrainNode.rot = floorRot
   floorNode.visible = false
 
   for i in 0 ..< bodyIds.len:
     let pos = bi.getPosition(bodyIds[i])
     let rot = bi.getRotation(bodyIds[i])
-    visualNodes[i].pos = pos.toVec3
+    visualNodes[i].pos = vec3(pos.x.float32, pos.y.float32, pos.z.float32)
     visualNodes[i].rot = rot
 
   # Draw root node (draws all children)

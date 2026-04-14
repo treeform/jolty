@@ -45,56 +45,7 @@ proc checkClose(actual, expected: Quat, eps = VelEps.float32) =
       abs(actual.w + expected.w) <= eps
   check direct or negated
 
-proc checkClose(actual, expected: Mat4, eps = VelEps.float32) =
-  for row in 0 ..< 4:
-    for col in 0 ..< 4:
-      checkClose(actual[row, col], expected[row, col], eps)
-
-proc storedScalars(m: Mat4): array[16, float32] =
-  cast[array[16, float32]](m)
-
 suite "staging split":
-  test "quaternion conversion between VMath and Jolt is identity":
-    let rotationCases = [
-      quat(0, 0, 0, 1),
-      quatRotateX(PI.float32 / 2),
-      quatRotateY(PI.float32 / 2),
-      quatRotateZ(PI.float32 / 3),
-      fromAxisAngle(normalize(vec3(1, 2, 3)), PI.float32 / 5)
-    ]
-
-    for rot in rotationCases:
-      let joltRot = rot.toJoltQuat
-      checkClose(joltRot.toVMathQuat, rot)
-      checkClose(quat(joltRot.x, joltRot.y, joltRot.z, joltRot.w), rot)
-
-  test "matrix conversion between VMath and Jolt is direct storage with no transpose":
-    let vmathMat = mat4(
-      1.0f, 2.0f, 3.0f, 4.0f,
-      5.0f, 6.0f, 7.0f, 8.0f,
-      9.0f, 10.0f, 11.0f, 12.0f,
-      13.0f, 14.0f, 15.0f, 16.0f
-    )
-    let joltMat = vmathMat.toJoltMat44
-
-    check joltMat.m == vmathMat.storedScalars
-
-    for row in 0 ..< 4:
-      for col in 0 ..< 4:
-        checkClose(joltMat44Get(addr joltMat, row.int32, col.int32), vmathMat[row, col])
-
-    checkClose(joltMat.toMat4, vmathMat)
-
-  test "Jolt matrix helpers match VMath matrices directly":
-    let rotation = fromAxisAngle(normalize(vec3(1, -2, 3)), PI.float32 / 5)
-    let vmathMat = translate(vec3(4, 5, 6)) * mat4(rotation)
-    let joltMat = vmathMat.toJoltMat44
-    let point = vec3(0.25, 1.5, -0.75)
-
-    checkClose(joltMat.toMat4, vmathMat)
-    checkClose(joltMat44GetQuaternion(addr joltMat).toVMathQuat, rotation)
-    checkClose(joltMat44MultiplyVec3(addr joltMat, point.x, point.y, point.z).toVec3, vmathMat * point)
-
   test "body rotation roundtrips through Jolt for multiple quaternions":
     let physics = newPhysicsSystem(
       maxBodies = 64,
