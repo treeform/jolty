@@ -847,8 +847,8 @@ proc updateCamera(target: Vec3): Mat4 =
   camCenter = target
   if window.buttonDown[MouseLeft]:
     let rotSpeed = 300.0f
-    camRot = rotateY(-window.mouseDelta.x.float32 / rotSpeed) * camRot
-    camRot = rotateX(-window.mouseDelta.y.float32 / rotSpeed) * camRot
+    camRot = rotateY(window.mouseDelta.x.float32 / rotSpeed) * camRot
+    camRot = rotateX(window.mouseDelta.y.float32 / rotSpeed) * camRot
   if window.scrollDelta.y > 0: camDistance *= 0.9f
   if window.scrollDelta.y < 0: camDistance *= 1.1f
   cameraMatrix()

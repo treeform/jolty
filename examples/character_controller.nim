@@ -37,7 +37,7 @@ var
   loaded = false
   heightMap: array[GridSize * GridSize, float32]
   camYaw = 0.03428589f
-  camPitch = -0.4857143f
+  camPitch = 0.4857143f
   camDistance = 38.0f
   proj = perspective(45f, window.size.x.float32 / window.size.y.float32, 0.1f, FarClip)
 
@@ -284,8 +284,8 @@ proc updateCharacterControl(dt: float32) =
 proc updateCamera(target: Vec3): Mat4 =
   if window.buttonDown[MouseLeft]:
     let rotSpeed = 350.0f
-    camYaw -= window.mouseDelta.x.float32 / rotSpeed
-    camPitch = clamp(camPitch - window.mouseDelta.y.float32 / rotSpeed, -1.2f, 1.2f)
+    camYaw += window.mouseDelta.x.float32 / rotSpeed
+    camPitch = clamp(camPitch + window.mouseDelta.y.float32 / rotSpeed, -1.2f, 1.2f)
   if window.scrollDelta.y > 0: camDistance *= 0.9f
   if window.scrollDelta.y < 0: camDistance *= 1.1f
 
