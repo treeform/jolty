@@ -286,6 +286,11 @@ extern void GetAngularVelocity(BodyInterfaceObj* bi, BodyIDObj* id, float* x, fl
 extern void GetRotation(BodyInterfaceObj* bi, BodyIDObj* id, float* x, float* y, float* z, float* w);
 extern void GetPointInWorld(BodyInterfaceObj* bi, BodyIDObj* id, float lx, float ly, float lz, double* x, double* y, double* z);
 extern float GetBodyMass(PhysicsSystemObj* sys, BodyIDObj* id);
+extern int SetBodyMass(PhysicsSystemObj* sys, BodyIDObj* id, float mass);
+extern void DestroyBodyCreationSettings(BodyCreationSettingsObj* settings);
+extern void ReleaseShapeReference(ShapeObj* shape);
+extern int WereBodiesInContact(PhysicsSystemObj* sys, BodyIDObj* a, BodyIDObj* b);
+extern void SetWorkerThreads(PhysicsSystemObj* sys, int count);
 extern void GetShapeCenterOfMass(ShapeObj* shape, float* x, float* y, float* z);
 extern void GetCompoundSubShapePosition(ShapeObj* shape, int index, float* x, float* y, float* z);
 extern void GetCompoundSubShapePositionCOM(ShapeObj* shape, int index, float* x, float* y, float* z);
@@ -424,8 +429,19 @@ proc emitGeneratedNim(root: string; motionType, activation, overrideMass: EnumDe
   text = text.replace("  BodyCreationSettings* = ptr BodyCreationSettingsObj", "  BodyCreationSettings* = distinct pointer")
 
   let emitBlock = "{.emit: \"\"\"\n" & emitCPrototypes() & "\"\"\".}\n\n"
-  if emitBlock notin text:
-    text = injectAfter(text, "{.compile: generatedCppPath.}\n", "\n" & emitBlock)
+  # Replace the declaration block rather than duplicating it when the API grows.
+  let declarationStart = "{.emit: \"\"\"\ntypedef struct ShapeObj ShapeObj;"
+  var declarationIndex = text.find(declarationStart)
+  while declarationIndex >= 0:
+    let declarationEnd = text.find("\"\"\".}", declarationIndex)
+    if declarationEnd < 0:
+      raise newException(ValueError, "Unterminated C API declaration block")
+    var after = declarationEnd + 5
+    while after < text.len and text[after] in {'\r', '\n'}: inc after
+    let before = text[0 ..< declarationIndex].strip(leading=false, chars={'\r', '\n'})
+    text = before & "\n" & text[after .. ^1]
+    declarationIndex = text.find(declarationStart)
+  text = injectAfter(text, "{.compile: generatedCppPath.}\n", "\n" & emitBlock)
 
   let objectLayerLine = "  ObjectLayer* = uint16\n"
   if objectLayerLine notin text:

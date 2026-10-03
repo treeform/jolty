@@ -1,5 +1,32 @@
 include ./jolty_generated
 
+proc releaseShapeReference*(shape: Shape) =
+  ## Release the caller-owned reference returned by newMeshShape,
+  ## newHeightFieldShape or compoundCreateShape after assigning it to an owner.
+  ## Primitive constructors do not return an owned reference; don't call on those.
+  proc raw(shape: Shape) {.importc: "ReleaseShapeReference", nodecl.}
+  raw(shape)
+
+proc destroyBodyCreationSettings*(settings: BodyCreationSettings) =
+  ## Release the settings and their shape reference after creating the body.
+  proc raw(settings: BodyCreationSettings) {.importc: "DestroyBodyCreationSettings", nodecl.}
+  raw(settings)
+
+proc setBodyMass*(physics: PhysicsSystem, body: BodyID, mass: float32): bool =
+  ## Update a dynamic body's mass and inertia between simulation updates.
+  proc raw(physics: PhysicsSystem, body: BodyID, mass: float32): cint {.importc: "SetBodyMass", nodecl.}
+  raw(physics, body, mass) != 0
+
+proc bodiesInContact*(physics: PhysicsSystem, a, b: BodyID): bool =
+  ## Query actual contact pairs from the most recent physics update.
+  proc raw(physics: PhysicsSystem, a, b: BodyID): cint {.importc: "WereBodiesInContact", nodecl.}
+  raw(physics, a, b) != 0
+
+proc setWorkerThreads*(physics: PhysicsSystem, count: int) =
+  ## Zero executes jobs on the calling thread, useful for small deterministic tests.
+  proc raw(physics: PhysicsSystem, count: cint) {.importc: "SetWorkerThreads", nodecl.}
+  raw(physics, max(0, count).cint)
+
 proc joltQuatIdentityQuat*(): Quat =
   joltQuatIdentity().toVMathQuat
 

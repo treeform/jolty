@@ -64,6 +64,11 @@ JoltFloat3 joltQuatRotateVec3(float qx, float qy, float qz, float qw,
                               float vx, float vy, float vz);
 
 PhysicsSystemObj* newPhysicsSystem(int max_bodies, int max_pairs, int max_constraints);
+int SetBodyMass(PhysicsSystemObj* sys, BodyIDObj* id, float mass);
+void DestroyBodyCreationSettings(BodyCreationSettingsObj* settings);
+void ReleaseShapeReference(ShapeObj* shape);
+int WereBodiesInContact(PhysicsSystemObj* sys, BodyIDObj* a, BodyIDObj* b);
+void SetWorkerThreads(PhysicsSystemObj* sys, int count);
 BodyInterfaceObj* bodyInterface(PhysicsSystemObj* sys);
 BodyIDObj* createAndAddBody(BodyInterfaceObj* bi, BodyCreationSettingsObj* settings, int activation);
 void RemoveBody(BodyInterfaceObj* bi, BodyIDObj* id);

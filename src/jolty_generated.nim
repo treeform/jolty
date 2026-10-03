@@ -171,6 +171,11 @@ extern void GetAngularVelocity(BodyInterfaceObj* bi, BodyIDObj* id, float* x, fl
 extern void GetRotation(BodyInterfaceObj* bi, BodyIDObj* id, float* x, float* y, float* z, float* w);
 extern void GetPointInWorld(BodyInterfaceObj* bi, BodyIDObj* id, float lx, float ly, float lz, double* x, double* y, double* z);
 extern float GetBodyMass(PhysicsSystemObj* sys, BodyIDObj* id);
+extern int SetBodyMass(PhysicsSystemObj* sys, BodyIDObj* id, float mass);
+extern void DestroyBodyCreationSettings(BodyCreationSettingsObj* settings);
+extern void ReleaseShapeReference(ShapeObj* shape);
+extern int WereBodiesInContact(PhysicsSystemObj* sys, BodyIDObj* a, BodyIDObj* b);
+extern void SetWorkerThreads(PhysicsSystemObj* sys, int count);
 extern void GetShapeCenterOfMass(ShapeObj* shape, float* x, float* y, float* z);
 extern void GetCompoundSubShapePosition(ShapeObj* shape, int index, float* x, float* y, float* z);
 extern void GetCompoundSubShapePositionCOM(ShapeObj* shape, int index, float* x, float* y, float* z);
@@ -232,7 +237,6 @@ extern JoltQuat joltQuatRotation(float ax, float ay, float az, float angle);
 extern JoltQuat joltQuatMultiply(float ax, float ay, float az, float aw, float bx, float by, float bz, float bw);
 extern JoltFloat3 joltQuatRotateVec3(float qx, float qy, float qz, float qw, float vx, float vy, float vz);
 """.}
-
 
 import vmath
 

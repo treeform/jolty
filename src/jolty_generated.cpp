@@ -199,6 +199,16 @@ extern "C" void RemoveBody(BodyInterfaceObj* bi, BodyIDObj* id)
     toJPHBodyInterface(bi)->RemoveBody(*toJPHBodyID(id));
 }
 
+extern "C" void DestroyBodyCreationSettings(BodyCreationSettingsObj* settings)
+{
+    delete toJPHBodyCreationSettings(settings);
+}
+
+extern "C" void ReleaseShapeReference(ShapeObj* shape)
+{
+    if (shape != nullptr) toJPHShape(shape)->Release();
+}
+
 extern "C" void DestroyBody(BodyInterfaceObj* bi, BodyIDObj* id)
 {
     toJPHBodyInterface(bi)->DestroyBody(*toJPHBodyID(id));
@@ -266,6 +276,30 @@ extern "C" float GetBodyMass(PhysicsSystemObj* sys, BodyIDObj* id)
 
     float inv_mass = motion->GetInverseMass();
     return inv_mass > 0.0f ? 1.0f / inv_mass : 0.0f;
+}
+
+extern "C" int SetBodyMass(PhysicsSystemObj* sys, BodyIDObj* id, float mass)
+{
+    if (!(mass > 0.0f) || !std::isfinite(mass)) return 0;
+    auto *actual = toJPHPhysicsSystem(sys);
+    JPH::BodyLockWrite lock(actual->physics->GetBodyLockInterface(), *toJPHBodyID(id));
+    if (!lock.Succeeded() || !lock.GetBody().IsDynamic()) return 0;
+    auto &body = lock.GetBody();
+    auto properties = body.GetShape()->GetMassProperties();
+    properties.ScaleToMass(mass);
+    auto *motion = body.GetMotionProperties();
+    motion->SetMassProperties(motion->GetAllowedDOFs(), properties);
+    return 1;
+}
+
+extern "C" int WereBodiesInContact(PhysicsSystemObj* sys, BodyIDObj* a, BodyIDObj* b)
+{
+    return toJPHPhysicsSystem(sys)->physics->WereBodiesInContact(*toJPHBodyID(a), *toJPHBodyID(b));
+}
+
+extern "C" void SetWorkerThreads(PhysicsSystemObj* sys, int count)
+{
+    toJPHPhysicsSystem(sys)->job_system->SetNumThreads(std::max(0, count));
 }
 
 extern "C" void GetShapeCenterOfMass(ShapeObj* shape, float* x, float* y, float* z)
