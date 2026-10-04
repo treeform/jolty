@@ -19,6 +19,7 @@
 #include <Jolt/Physics/Collision/Shape/TaperedCylinderShape.h>
 #include <Jolt/Physics/Collision/Shape/Shape.h>
 #include <Jolt/Physics/Collision/Shape/MutableCompoundShape.h>
+#include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 #include <Jolt/Physics/Collision/Shape/HeightFieldShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Geometry/IndexedTriangle.h>
@@ -275,6 +276,27 @@ extern "C" int SetBodyMass(PhysicsSystemObj* sys, BodyIDObj* id, float mass)
     auto *motion = body.GetMotionProperties();
     motion->SetMassProperties(motion->GetAllowedDOFs(), properties);
     return 1;
+}
+
+extern "C" int GetInverseBodyInertia(PhysicsSystemObj* sys, BodyIDObj* id, float* values)
+{
+    auto *actual = toJPHPhysicsSystem(sys);
+    JPH::BodyLockRead lock(actual->physics->GetBodyLockInterfaceNoLock(), *toJPHBodyID(id));
+    if (!lock.Succeeded() || !lock.GetBody().IsDynamic()) return 0;
+    const auto inverse = lock.GetBody().GetInverseInertia();
+    for (int column = 0; column < 3; ++column)
+        for (int row = 0; row < 3; ++row)
+            values[column * 3 + row] = inverse(row, column);
+    return 1;
+}
+
+extern "C" ShapeObj* WithShapeCenterOfMass(ShapeObj* shape, float x, float y, float z)
+{
+    auto *inner = toJPHShape(shape);
+    auto *result = new JPH::OffsetCenterOfMassShape(inner,
+        JPH::Vec3(x, y, z) - inner->GetCenterOfMass());
+    result->AddRef();
+    return reinterpret_cast<ShapeObj *>(result);
 }
 
 extern "C" int WereBodiesInContact(PhysicsSystemObj* sys, BodyIDObj* a, BodyIDObj* b)

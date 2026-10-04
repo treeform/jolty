@@ -287,6 +287,8 @@ extern void GetRotation(BodyInterfaceObj* bi, BodyIDObj* id, float* x, float* y,
 extern void GetPointInWorld(BodyInterfaceObj* bi, BodyIDObj* id, float lx, float ly, float lz, double* x, double* y, double* z);
 extern float GetBodyMass(PhysicsSystemObj* sys, BodyIDObj* id);
 extern int SetBodyMass(PhysicsSystemObj* sys, BodyIDObj* id, float mass);
+extern int GetInverseBodyInertia(PhysicsSystemObj* sys, BodyIDObj* id, float* values);
+extern ShapeObj* WithShapeCenterOfMass(ShapeObj* shape, float x, float y, float z);
 extern void DestroyBodyCreationSettings(BodyCreationSettingsObj* settings);
 extern void ReleaseShapeReference(ShapeObj* shape);
 extern int WereBodiesInContact(PhysicsSystemObj* sys, BodyIDObj* a, BodyIDObj* b);

@@ -22,6 +22,23 @@ proc bodiesInContact*(physics: PhysicsSystem, a, b: BodyID): bool =
   proc raw(physics: PhysicsSystem, a, b: BodyID): cint {.importc: "WereBodiesInContact", nodecl.}
   raw(physics, a, b) != 0
 
+proc inverseBodyInertia*(physics: PhysicsSystem, body: BodyID): Mat3 =
+  ## World-space inverse inertia of a dynamic body. Invalid/static bodies fail.
+  proc raw(physics: PhysicsSystem, body: BodyID, values: ptr float32): cint
+    {.importc: "GetInverseBodyInertia", nodecl.}
+  var values: array[9, float32]
+  if raw(physics, body, addr values[0]) == 0:
+    raise newException(ValueError, "Cannot read inertia of an invalid/static body")
+  for column in 0..2:
+    for row in 0..2: result[column, row] = values[column*3+row]
+
+proc withCenterOfMass*(shape: Shape, center: Vec3): Shape =
+  ## Preserve geometry while changing its center of mass. Returns one owned
+  ## reference; release it after assigning to a body/settings. Retains the input.
+  proc raw(shape: Shape, x, y, z: float32): Shape
+    {.importc: "WithShapeCenterOfMass", nodecl.}
+  raw(shape, center.x, center.y, center.z)
+
 proc setWorkerThreads*(physics: PhysicsSystem, count: int) =
   ## Zero executes jobs on the calling thread, useful for small deterministic tests.
   proc raw(physics: PhysicsSystem, count: cint) {.importc: "SetWorkerThreads", nodecl.}
