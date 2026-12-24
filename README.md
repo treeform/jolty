@@ -11,6 +11,11 @@ Standalone Nim bindings for a vendored `JoltPhysics` checkout.
 - `src/jolty.nim`: Nim bindings that compile the bridge and Jolt sources with `nim cpp`
 - `examples/`: migrated smoke and rendering demos
 
+## Vehicles
+
+`import jolty/vehicles` for cars and trucks with suspension, tyres, an engine,
+gears and limited-slip differentials. See `tests/test_vehicles.nim`.
+
 ## Build
 
 Use Nim's C++ backend:
