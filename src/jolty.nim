@@ -1,3 +1,8 @@
+# Jolt checks every step with assertions unless NDEBUG is set. They cost some
+# thirty times the simulation itself.
+when defined(release) or defined(danger):
+  {.passC: "-DNDEBUG".}
+
 include ./jolty_generated
 
 proc releaseShapeReference*(shape: Shape) =
